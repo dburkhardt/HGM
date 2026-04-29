@@ -12,9 +12,9 @@ from typing import Optional, List, Dict, Any
 @dataclass
 class LLMConfig:
     """Configuration for Language Model settings."""
-    self_improve_llm: str = "gpt-5-mini"
-    downstream_llm: str = "gpt-5-mini"
-    diagnose_llm: str = "gpt-5-mini"
+    self_improve_llm: str = "gpt-5.5"
+    downstream_llm: str = "nemotron-3-super"
+    diagnose_llm: str = "gpt-5.5"
 
 
 @dataclass

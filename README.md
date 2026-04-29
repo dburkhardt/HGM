@@ -16,7 +16,15 @@ Repository for **[Huxley-Gödel Machine](https://arxiv.org/abs/2510.21614)** (HG
 ## Setup
 ```bash
 # API keys, add to ~/.bashrc
-export OPENAI_API_KEY='...'
+export NVIDIA_API_KEY='...'
+```
+
+HGM routes all model calls through NVIDIA inference at
+`https://inference-api.nvidia.com/v1`. The supported model aliases are:
+
+```bash
+gpt-5.5             # resolves to openai/openai/gpt-5.5
+nemotron-3-super    # resolves to nvidia/nvidia/nemotron-3-super-v3
 ```
 
 ```bash

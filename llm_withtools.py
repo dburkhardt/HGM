@@ -305,7 +305,7 @@ def chat_with_agent(
 if __name__ == "__main__":
     # Test the tool calling functionality
     msg = "First create the current directory. Then implement a function that returns the current directory and save it in the directory just created. Finally call the function and return the result. In the end, summarize what you did."
-    model = "vllm-qwenS-10.109.17.7"
+    model = "nemotron-3-super"
     history, _ = chat_with_agent(msg, model=model, max_llm_calls=2)
     from utils.eval_utils import msg_history_to_report
 

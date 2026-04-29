@@ -23,6 +23,14 @@ llm = ""  # Global variable to hold the LLM model name or path
 timeout = 1800
 
 
+def nvidia_inference_env_vars():
+    return {
+        key: value
+        for key, value in os.environ.items()
+        if key == "NVIDIA_API_KEY" or value.startswith("sk-")
+    }
+
+
 def process_entry(
     entry, out_dname, model_name_or_path, model_patch_paths, init_agent_path="."
 ):
@@ -164,15 +172,7 @@ def process_entry(
         log_container_output(exec_result)
 
         # Run the agent
-        env_vars = {
-            "ANTHROPIC_API_KEY": os.getenv("ANTHROPIC_API_KEY"),
-            "AWS_REGION": os.getenv("AWS_REGION"),
-            "AWS_REGION_NAME": os.getenv("AWS_REGION_NAME"),
-            "AWS_ACCESS_KEY_ID": os.getenv("AWS_ACCESS_KEY_ID"),
-            "AWS_SECRET_ACCESS_KEY": os.getenv("AWS_SECRET_ACCESS_KEY"),
-            "OPENAI_API_KEY": os.getenv("OPENAI_API_KEY"),
-            "OpenRouter_API_KEY": os.getenv("OpenRouter_API_KEY"),
-        }
+        env_vars = nvidia_inference_env_vars()
         safe_log("Running the agent")
         cmd = [
             "timeout",
@@ -293,7 +293,7 @@ def harness(
     # Ensure that necessary directories exist
     if model_name_or_path is None:
         timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-        model_name_or_path = f"{timestamp}--claude-3-5-sonnet-20241022"
+        model_name_or_path = f"{timestamp}--nemotron-3-super"
     pred_dname = Path(pred_dname)
     pred_dname.mkdir(exist_ok=True)
 

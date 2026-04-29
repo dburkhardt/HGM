@@ -38,6 +38,14 @@ K = 0.5
 bias_factor = 5
 nodes = {}
 total_tasks = []
+
+
+def nvidia_inference_env_vars():
+    return {
+        key: value
+        for key, value in os.environ.items()
+        if key == "NVIDIA_API_KEY" or value.startswith("sk-")
+    }
 output_dir = ""
 polyglot = False
 n_task_evals = 0
@@ -393,15 +401,7 @@ def sample_child(parent_commit, image_name, force_rebuild=False, max_try=1):
         safe_log("Running self-improvement")
         chat_history_file_container = "/hgm/self_evo.md"
         test_description = get_test_description(swerepo=False)
-        env_vars = {
-            "ANTHROPIC_API_KEY": os.getenv("ANTHROPIC_API_KEY"),
-            "AWS_REGION": os.getenv("AWS_REGION"),
-            "AWS_REGION_NAME": os.getenv("AWS_REGION_NAME"),
-            "AWS_ACCESS_KEY_ID": os.getenv("AWS_ACCESS_KEY_ID"),
-            "AWS_SECRET_ACCESS_KEY": os.getenv("AWS_SECRET_ACCESS_KEY"),
-            "OPENAI_API_KEY": os.getenv("OPENAI_API_KEY"),
-            "OpenRouter_API_KEY": os.getenv("OpenRouter_API_KEY"),
-        }
+        env_vars = nvidia_inference_env_vars()
         cmd = [
             "timeout",
             str(timeout),
