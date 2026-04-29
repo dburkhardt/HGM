@@ -4,40 +4,130 @@
 import json
 import os
 import re
+import urllib.error
+import urllib.request
 
-import anthropic
-import backoff
-import openai
+try:
+    import openai
+except ModuleNotFoundError:
+    class _OpenAIFallback:
+        class RateLimitError(Exception):
+            pass
+
+        class APITimeoutError(Exception):
+            pass
+
+        class OpenAI:
+            def __init__(self, *args, **kwargs):
+                self.args = args
+                self.kwargs = kwargs
+
+    openai = _OpenAIFallback()
+
+try:
+    import backoff
+except ModuleNotFoundError:
+    class _BackoffFallback:
+        @staticmethod
+        def expo(*args, **kwargs):
+            return None
+
+        @staticmethod
+        def on_exception(*args, **kwargs):
+            def decorator(func):
+                return func
+
+            return decorator
+
+    backoff = _BackoffFallback()
 
 MAX_OUTPUT_TOKENS = 4096
-AVAILABLE_LLMS = [
-    "gpt-5",
-    "o4-mini",
-    "o3",
-    "deepseek/deepseek-chat-v3.1",
-    "anthropic/claude-sonnet-4",
-]
+NVIDIA_INFERENCE_BASE_URL = "https://inference-api.nvidia.com/v1"
+NVIDIA_MODELS_URL = f"{NVIDIA_INFERENCE_BASE_URL}/models"
+GPT55_MODEL_ID = "openai/openai/gpt-5.5"
+NEMOTRON3_SUPER_MODEL_ID = "nvidia/nvidia/nemotron-3-super-v3"
+
+AVAILABLE_LLMS = ["gpt-5.5", "nemotron-3-super"]
+MODEL_ALIASES = {
+    "gpt-5.5": GPT55_MODEL_ID,
+    GPT55_MODEL_ID: GPT55_MODEL_ID,
+    "nemotron-3-super": NEMOTRON3_SUPER_MODEL_ID,
+    NEMOTRON3_SUPER_MODEL_ID: NEMOTRON3_SUPER_MODEL_ID,
+}
+
+_DISCOVERED_MODELS = None
+
+
+def find_nvidia_api_key(environ=None):
+    environ = os.environ if environ is None else environ
+    explicit_key = environ.get("NVIDIA_API_KEY")
+    if explicit_key and explicit_key.startswith("sk-"):
+        return explicit_key
+
+    for name in sorted(environ):
+        value = environ.get(name, "")
+        if isinstance(value, str) and value.startswith("sk-"):
+            return value
+
+    raise RuntimeError(
+        "NVIDIA inference requires NVIDIA_API_KEY or another environment "
+        "variable whose value starts with 'sk-'."
+    )
+
+
+def discover_inference_models(api_key=None, force_refresh=False):
+    global _DISCOVERED_MODELS
+    if _DISCOVERED_MODELS is not None and not force_refresh:
+        return _DISCOVERED_MODELS
+
+    api_key = api_key or find_nvidia_api_key()
+    request = urllib.request.Request(
+        NVIDIA_MODELS_URL,
+        headers={"Authorization": f"Bearer {api_key}"},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        if exc.code == 401:
+            raise RuntimeError(
+                "NVIDIA inference model discovery returned 401. The API key "
+                "may be valid but missing access to this endpoint or model set."
+            ) from exc
+        raise
+
+    _DISCOVERED_MODELS = sorted(
+        model["id"] for model in payload.get("data", []) if "id" in model
+    )
+    return _DISCOVERED_MODELS
+
+
+def resolve_model(model: str, api_key=None, validate_discovery=True):
+    if model not in MODEL_ALIASES:
+        supported = ", ".join(AVAILABLE_LLMS)
+        raise ValueError(f"Unsupported model '{model}'. Supported models: {supported}")
+
+    resolved_model = MODEL_ALIASES[model]
+    if validate_discovery and resolved_model == NEMOTRON3_SUPER_MODEL_ID:
+        discovered = discover_inference_models(api_key=api_key)
+        if resolved_model not in discovered:
+            raise RuntimeError(
+                f"{NEMOTRON3_SUPER_MODEL_ID} was not found on "
+                f"{NVIDIA_MODELS_URL}. Run model discovery to inspect available "
+                "models for the current key."
+            )
+    return resolved_model
 
 
 def create_client(model: str):
-    if "gpt" in model or model.startswith("o"):
-        print(f"Using OpenAI API with model {model}.")
-        return openai.OpenAI(), model
-    elif "vllm" in model.lower():
-        print(f"Using vllm API with model {model}.")
-        return (
-            openai.OpenAI(base_url=f"http://{model[11:]}:8000/v1", api_key="dummy"),
-            model,
-        )
-    else:
-        print(f"Using OpenRouter API with model {model}.")
-        return (
-            openai.OpenAI(
-                base_url="https://openrouter.ai/api/v1",
-                api_key=os.getenv("OpenRouter_API_KEY"),
-            ),
-            model,
-        )
+    api_key = find_nvidia_api_key()
+    resolved_model = resolve_model(model, api_key=api_key)
+    print(f"Using NVIDIA inference API with model {resolved_model}.")
+    return (
+        openai.OpenAI(base_url=NVIDIA_INFERENCE_BASE_URL, api_key=api_key),
+        resolved_model,
+    )
 
 
 @backoff.on_exception(
@@ -45,8 +135,6 @@ def create_client(model: str):
     (
         openai.RateLimitError,
         openai.APITimeoutError,
-        anthropic.RateLimitError,
-        anthropic.APIStatusError,
     ),
     max_time=120,
 )
@@ -63,9 +151,6 @@ def get_json_response_from_llm(
             {"role": "system", "content": system_message},
             *new_msg_history,
         ],
-        n=1,
-        stop=None,
-        seed=0,
         response_format={
             "type": "json_object",
         },
@@ -91,48 +176,18 @@ def get_response_from_llm(
     if msg_history is None:
         msg_history = []
 
-    if model.startswith("o"):
-        new_msg_history = msg_history + [
-            {"role": "user", "content": system_message + msg}
-        ]
-        response = client.chat.completions.create(
-            model=model,
-            messages=new_msg_history,
-            temperature=1,
-            n=1,
-            seed=0,
-        )
-        content = response.choices[0].message.content
-        new_msg_history = new_msg_history + [{"role": "assistant", "content": content}]
-    elif "gpt" in model.lower():
-        new_msg_history = msg_history + [{"role": "user", "content": msg}]
-        response = client.chat.completions.create(
-            model=model,
-            messages=[
-                {"role": "system", "content": system_message},
-                *new_msg_history,
-            ],
-            n=1,
-            stop=None,
-            seed=0,
-        )
-        content = response.choices[0].message.content
-        new_msg_history = new_msg_history + [{"role": "assistant", "content": content}]
-    else:
-        new_msg_history = msg_history + [{"role": "user", "content": msg}]
-        response = client.chat.completions.create(
-            model=client.models.list().data[0].id,
-            messages=[
-                {"role": "system", "content": system_message},
-                *new_msg_history,
-            ],
-            temperature=temperature,
-            max_tokens=MAX_OUTPUT_TOKENS,
-            n=1,
-            stop=None,
-        )
-        content = response.choices[0].message.content
-        new_msg_history = new_msg_history + [{"role": "assistant", "content": content}]
+    new_msg_history = msg_history + [{"role": "user", "content": msg}]
+    response = client.chat.completions.create(
+        model=model,
+        messages=[
+            {"role": "system", "content": system_message},
+            *new_msg_history,
+        ],
+        temperature=temperature,
+        max_tokens=MAX_OUTPUT_TOKENS,
+    )
+    content = response.choices[0].message.content
+    new_msg_history = new_msg_history + [{"role": "assistant", "content": content}]
     if print_debug:
         print()
         print("*" * 20 + " LLM START " + "*" * 20)

@@ -1,0 +1,49 @@
+import os
+
+import pytest
+
+import llm
+
+
+def test_find_nvidia_api_key_prefers_explicit_name(monkeypatch):
+    monkeypatch.setenv("OTHER_KEY", "sk-other")
+    monkeypatch.setenv("NVIDIA_API_KEY", "sk-nvidia")
+
+    assert llm.find_nvidia_api_key() == "sk-nvidia"
+
+
+def test_find_nvidia_api_key_falls_back_to_any_sk_value(monkeypatch):
+    monkeypatch.delenv("NVIDIA_API_KEY", raising=False)
+    monkeypatch.setenv("Z_KEY", "sk-z")
+    monkeypatch.setenv("A_KEY", "sk-a")
+
+    assert llm.find_nvidia_api_key() == "sk-a"
+
+
+def test_find_nvidia_api_key_errors_when_missing(monkeypatch):
+    for key in list(os.environ):
+        if os.environ[key].startswith("sk-") or key == "NVIDIA_API_KEY":
+            monkeypatch.delenv(key, raising=False)
+
+    with pytest.raises(RuntimeError, match="NVIDIA_API_KEY"):
+        llm.find_nvidia_api_key()
+
+
+def test_resolve_supported_models_without_discovery():
+    assert (
+        llm.resolve_model("gpt-5.5", validate_discovery=False)
+        == "openai/openai/gpt-5.5"
+    )
+    assert (
+        llm.resolve_model("openai/openai/gpt-5.5", validate_discovery=False)
+        == "openai/openai/gpt-5.5"
+    )
+    assert (
+        llm.resolve_model("nemotron-3-super", validate_discovery=False)
+        == "nvidia/nvidia/nemotron-3-super-v3"
+    )
+
+
+def test_resolve_model_rejects_unsupported_model():
+    with pytest.raises(ValueError, match="Unsupported model"):
+        llm.resolve_model("gpt-5-mini", validate_discovery=False)
