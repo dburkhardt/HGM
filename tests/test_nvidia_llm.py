@@ -1,4 +1,5 @@
 import os
+from types import SimpleNamespace
 
 import pytest
 
@@ -47,3 +48,39 @@ def test_resolve_supported_models_without_discovery():
 def test_resolve_model_rejects_unsupported_model():
     with pytest.raises(ValueError, match="Unsupported model"):
         llm.resolve_model("gpt-5-mini", validate_discovery=False)
+
+
+def test_create_client_uses_nvidia_inference_base_url(monkeypatch):
+    monkeypatch.setenv("NVIDIA_API_KEY", "sk-nvidia")
+
+    client, model = llm.create_client("gpt-5.5")
+
+    assert model == "openai/openai/gpt-5.5"
+    assert client.kwargs["base_url"] == "https://inference-api.nvidia.com/v1"
+    assert client.kwargs["api_key"] == "sk-nvidia"
+
+
+def test_get_json_response_retries_without_response_format():
+    calls = []
+
+    class ChatCompletions:
+        def create(self, **kwargs):
+            calls.append(kwargs)
+            if "response_format" in kwargs:
+                raise ValueError("Extra inputs are not permitted: response_format")
+            message = SimpleNamespace(content='```json\n{"ok": true}\n```')
+            return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+    client = SimpleNamespace(chat=SimpleNamespace(completions=ChatCompletions()))
+
+    content_json, history = llm.get_json_response_from_llm(
+        msg="return json",
+        client=client,
+        model="openai/openai/gpt-5.5",
+        system_message="system",
+    )
+
+    assert content_json == {"ok": True}
+    assert len(calls) == 2
+    assert "response_format" not in calls[1]
+    assert history[-1]["content"] == '```json\n{"ok": true}\n```'

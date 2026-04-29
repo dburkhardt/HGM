@@ -145,20 +145,31 @@ def get_json_response_from_llm(
     system_message,
 ):
     new_msg_history = [{"role": "user", "content": msg}]
-    response = client.chat.completions.create(
-        model=model,
-        messages=[
+    request_kwargs = {
+        "model": model,
+        "messages": [
             {"role": "system", "content": system_message},
             *new_msg_history,
         ],
-        response_format={
-            "type": "json_object",
-        },
-    )
+    }
+    try:
+        response = client.chat.completions.create(
+            **request_kwargs,
+            response_format={
+                "type": "json_object",
+            },
+        )
+    except Exception as exc:
+        if "response_format" not in str(exc) and "Extra inputs" not in str(exc):
+            raise
+        response = client.chat.completions.create(**request_kwargs)
     content = response.choices[0].message.content
-    import json
-
-    content_json = json.loads(content)
+    try:
+        content_json = json.loads(content)
+    except json.JSONDecodeError:
+        content_json = extract_json_between_markers(content)
+        if content_json is None:
+            raise
     new_msg_history = new_msg_history + [{"role": "assistant", "content": content}]
 
     return content_json, new_msg_history
