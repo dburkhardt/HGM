@@ -188,15 +188,22 @@ def get_response_from_llm(
         msg_history = []
 
     new_msg_history = msg_history + [{"role": "user", "content": msg}]
-    response = client.chat.completions.create(
-        model=model,
-        messages=[
+    request_kwargs = {
+        "model": model,
+        "messages": [
             {"role": "system", "content": system_message},
             *new_msg_history,
         ],
-        temperature=temperature,
-        max_tokens=MAX_OUTPUT_TOKENS,
-    )
+        "temperature": temperature,
+        "max_tokens": MAX_OUTPUT_TOKENS,
+    }
+    try:
+        response = client.chat.completions.create(**request_kwargs)
+    except Exception as exc:
+        if "temperature" not in str(exc) and "unsupported_value" not in str(exc):
+            raise
+        request_kwargs.pop("temperature", None)
+        response = client.chat.completions.create(**request_kwargs)
     content = response.choices[0].message.content
     new_msg_history = new_msg_history + [{"role": "assistant", "content": content}]
     if print_debug:

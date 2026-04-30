@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -90,7 +91,7 @@ def run_evals(
 ):
     # os.chdir(output_dir)  # switch dir so that things will be saved in the specified output_dir
     run_evals_cmd = f"""
-python {os.path.join(root_dir, './swe_bench/SWE-bench/swebench/harness/run_evaluation.py')}
+{sys.executable} {os.path.join(root_dir, './swe_bench/SWE-bench/swebench/harness/run_evaluation.py')}
     --dataset_name {dataset_name}
     --predictions_path {predictions_jsonl}
     --max_workers {num_eval_procs}
@@ -164,7 +165,7 @@ def make_report(
         dnames_workers = len(dnames)
         
     with ThreadPoolExecutor(max_workers=dnames_workers) as executor:
-        executor.map(process_single_dname, dnames, run_ids)
+        list(executor.map(process_single_dname, dnames, run_ids))
 
     print("All reports generated.")
 

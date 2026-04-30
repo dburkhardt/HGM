@@ -51,6 +51,11 @@ def test_resolve_model_rejects_unsupported_model():
 
 
 def test_create_client_uses_nvidia_inference_base_url(monkeypatch):
+    class FakeOpenAI:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+
+    monkeypatch.setattr(llm.openai, "OpenAI", FakeOpenAI)
     monkeypatch.setenv("NVIDIA_API_KEY", "sk-nvidia")
 
     client, model = llm.create_client("gpt-5.5")
@@ -84,3 +89,29 @@ def test_get_json_response_retries_without_response_format():
     assert len(calls) == 2
     assert "response_format" not in calls[1]
     assert history[-1]["content"] == '```json\n{"ok": true}\n```'
+
+
+def test_get_response_retries_without_unsupported_temperature():
+    calls = []
+
+    class ChatCompletions:
+        def create(self, **kwargs):
+            calls.append(kwargs)
+            if "temperature" in kwargs:
+                raise ValueError("Unsupported value: 'temperature'")
+            message = SimpleNamespace(content="ok")
+            return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+    client = SimpleNamespace(chat=SimpleNamespace(completions=ChatCompletions()))
+
+    content, history = llm.get_response_from_llm(
+        msg="hello",
+        client=client,
+        model="openai/openai/gpt-5.5",
+        system_message="system",
+    )
+
+    assert content == "ok"
+    assert len(calls) == 2
+    assert "temperature" not in calls[1]
+    assert history[-1]["content"] == "ok"

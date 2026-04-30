@@ -14,6 +14,7 @@ swe_bench/*.json
 initial_swe/
 initial_polyglot/
 results/
+output_hgm/
 
 polyglot/polyglot_benchmark_metadata.json
 polyglot/polyglot-benchmark/

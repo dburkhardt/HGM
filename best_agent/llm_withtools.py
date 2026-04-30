@@ -82,6 +82,23 @@ def check_for_tool_use(response, model=""):
     }
 
 
+def is_completion_echo(tool_use):
+    if tool_use["tool_name"] != "bash":
+        return False
+    command = tool_use["tool_input"].get("command", "")
+    normalized = " ".join(command.strip().lower().split())
+    if not normalized.startswith("echo "):
+        return False
+    completion_phrases = (
+        "task completed",
+        "completed successfully",
+        "task is complete",
+        "all tests pass",
+        "changes are ready",
+    )
+    return any(phrase in normalized for phrase in completion_phrases)
+
+
 def convert_tool_info(tool_info, model=None):
     """
     Converts tool_info from Claude format to the given model's format.
@@ -186,6 +203,9 @@ def chat_with_agent_open_router(
             # Check for next tool use
             tool_use = check_for_tool_use(response, model=client_model)
             if not tool_use:
+                return new_msg_history, i + 1
+            if is_completion_echo(tool_use):
+                logging("Completion echo detected, stopping tool loop.")
                 return new_msg_history, i + 1
             tool_name = tool_use["tool_name"]
             tool_input = tool_use["tool_input"]

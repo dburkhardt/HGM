@@ -50,3 +50,54 @@ def test_get_response_withtools_uses_chat_completions_not_responses():
     assert result == "ok"
     assert calls[0]["model"] == "openai/openai/gpt-5.5"
     assert calls[0]["messages"][0]["role"] == "system"
+
+
+def test_chat_with_agent_stops_on_completion_echo(monkeypatch):
+    tool_calls = []
+
+    def fake_response(*args, **kwargs):
+        function = SimpleNamespace(
+            name="bash",
+            arguments='{"command": "echo \\"Task completed successfully.\\""}',
+        )
+        message = SimpleNamespace(
+            role="assistant",
+            content=None,
+            tool_calls=[SimpleNamespace(id="call_1", function=function)],
+        )
+        return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+    monkeypatch.setattr(
+        llm_withtools,
+        "create_client",
+        lambda model: (SimpleNamespace(), "nvidia/nvidia/nemotron-3-super-v3"),
+    )
+    monkeypatch.setattr(
+        llm_withtools,
+        "load_all_tools",
+        lambda logging: [
+            {
+                "info": {
+                    "name": "bash",
+                    "description": "Run bash",
+                    "input_schema": {
+                        "type": "object",
+                        "properties": {"command": {"type": "string"}},
+                    },
+                },
+                "function": lambda **kwargs: tool_calls.append(kwargs),
+            }
+        ],
+    )
+    monkeypatch.setattr(llm_withtools, "get_response_withtools", fake_response)
+
+    history, n_calls = llm_withtools.chat_with_agent_open_router(
+        "solve task",
+        model="nemotron-3-super",
+        logging=lambda _: None,
+        max_llm_calls=3,
+    )
+
+    assert n_calls == 1
+    assert tool_calls == []
+    assert len(history) == 2
