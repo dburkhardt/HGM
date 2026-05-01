@@ -6,8 +6,7 @@ import json
 import os
 import re
 import tempfile
-from concurrent.futures import (ProcessPoolExecutor, ThreadPoolExecutor,
-                                as_completed)
+from concurrent.futures import ProcessPoolExecutor
 from enum import Enum
 from pathlib import Path
 
@@ -23,17 +22,15 @@ from swe_bench.utils import (copy_from_container, copy_to_container,
                              log_container_output, remove_existing_container,
                              safe_log, setup_logger)
 from utils.git_utils import filter_patch_by_files, remove_patch_by_files
+from utils.worker_control import current_worker_limit, run_dynamic_tasks
 
 llm = ""
 timeout = 1800  # seconds
 
 
 def nvidia_inference_env_vars():
-    return {
-        key: value
-        for key, value in os.environ.items()
-        if key == "NVIDIA_API_KEY" or value.startswith("sk-")
-    }
+    value = os.environ.get("NVIDIA_API_KEY", "")
+    return {"NVIDIA_API_KEY": value} if value else {}
 
 
 def get_eval_script(commands):
@@ -327,9 +324,10 @@ def harness(
     output_dir="./polyglot/predictions",
     skip_existing=True,
     init_agent_path=".",
+    worker_limit_provider=None,
 ):
     """
-    Parallel processing harness using ThreadPoolExecutor.
+    Parallel processing harness using dynamic worker limits.
 
     Args:
         test_task_list: List of task IDs to process (None for all)
@@ -361,55 +359,64 @@ def harness(
         model_name_or_path = f"{timestamp}--nemotron-3-super"
     pred_dname = Path(pred_dname)
     pred_dname.mkdir(exist_ok=True)
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
     out_dnames = []
 
     # Prepare the dataset entries
     entries = list(dataset)
-    entries = [entry for entry in entries if entry["instance_id"] in test_task_list]
+    if test_task_list is not None:
+        entries = [entry for entry in entries if entry["instance_id"] in test_task_list]
 
     # Build the environment images
     client = docker.from_env()
+    build_workers = min(
+        current_worker_limit(max_workers, worker_limit_provider),
+        len(entries) or 1,
+    )
     build_env_images(
-        client, dataset=entries, max_workers=max_workers, force_rebuild=False
+        client, dataset=entries, max_workers=build_workers, force_rebuild=False
     )
 
     # Define a function to handle a single evaluation for all specified issues
     model_name_or_path_inst = f"{model_name_or_path}_{0}"
     out_dname = pred_dname / model_name_or_path_inst
     out_dname.mkdir(exist_ok=True)
+    out_dnames.append(out_dname)
 
     print(f"Starting evaluation {0} for model {model_name_or_path}")
 
-    # Process entries in parallel
-    results = []
-    with ThreadPoolExecutor(max_workers=max_workers) as executor:
-        # Submit all tasks
-        future_to_entry = {
-            executor.submit(
-                process_entry,
-                entry,
-                out_dname,
-                model_name_or_path_inst,
-                model_patch_paths,
-                skip_existing=skip_existing,
-                init_agent_path=init_agent_path,
-            ): entry
-            for entry in entries
-        }
+    def entry_worker_limit():
+        return min(
+            current_worker_limit(max_workers, worker_limit_provider),
+            len(entries) or 1,
+        )
 
-        # Process completed tasks as they finish
-        for future in as_completed(future_to_entry):
-            result = future.result()
-            results.append(future.result())
-            if result["success"]:
-                print(
-                    f"Successfully processed entry {result['instance_id']} for eval {0}"
-                )
-            else:
-                print(
-                    f"Failed to process entry {result['instance_id']} for eval {0}: {result.get('error', 'Unknown error')}"
-                )
-        # Get final results from completed futures
+    def run_entry(entry):
+        return process_entry(
+            entry,
+            out_dname,
+            model_name_or_path_inst,
+            model_patch_paths,
+            skip_existing=skip_existing,
+            init_agent_path=init_agent_path,
+        )
+
+    def report_result(result):
+        if result["success"]:
+            print(f"Successfully processed entry {result['instance_id']} for eval {0}")
+        else:
+            print(
+                f"Failed to process entry {result['instance_id']} for eval {0}: "
+                f"{result.get('error', 'Unknown error')}"
+            )
+
+    results = run_dynamic_tasks(
+        entries,
+        run_entry,
+        entry_worker_limit,
+        on_result=report_result,
+    )
 
     print(f"All evaluations completed for model {model_name_or_path}")
 

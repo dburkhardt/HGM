@@ -31,6 +31,7 @@ from utils.docker_utils import (build_hgm_container, cleanup_container,
 from utils.eval_utils import get_acc_on_tasks
 from utils.evo_utils import (get_all_performance, get_model_patch_paths,
                              is_compiled_self_improve)
+from utils.worker_control import current_worker_limit
 
 dataset = None
 alpha = 0.5
@@ -41,11 +42,10 @@ total_tasks = []
 
 
 def nvidia_inference_env_vars():
-    return {
-        key: value
-        for key, value in os.environ.items()
-        if key == "NVIDIA_API_KEY" or value.startswith("sk-")
-    }
+    value = os.environ.get("NVIDIA_API_KEY", "")
+    return {"NVIDIA_API_KEY": value} if value else {}
+
+
 output_dir = ""
 polyglot = False
 n_task_evals = 0
@@ -164,6 +164,7 @@ def eval_agent(
     tasks=None,
     num_tasks=5,
     max_workers=20,
+    worker_limit_provider=None,
     pending_tasks=None,
     random_level=0.5,
     skip=True,
@@ -242,10 +243,12 @@ def eval_agent(
     metadata = load_json_file(
         os.path.join(root_dir, output_dir, commit_id, "metadata.json")
     )
+    entry_workers = min(current_worker_limit(max_workers, worker_limit_provider), len(tasks))
     if polyglot:
         polyglot_harness(
             test_task_list=tasks,
-            max_workers=min(max_workers, len(tasks)),
+            max_workers=entry_workers,
+            worker_limit_provider=worker_limit_provider,
             model_name_or_path=commit_id,
             model_patch_paths=get_model_patch_paths(root_dir, output_dir, commit_id),
             pred_dname=os.path.join(root_dir, output_dir, commit_id, "predictions"),
@@ -258,7 +261,8 @@ def eval_agent(
     else:
         dnames = swe_harness(
             test_task_list=tasks,
-            max_workers=min(max_workers, len(tasks)),
+            max_workers=entry_workers,
+            worker_limit_provider=worker_limit_provider,
             model_name_or_path=commit_id,
             model_patch_paths=get_model_patch_paths(root_dir, output_dir, commit_id),
             pred_dname=os.path.join(root_dir, output_dir, commit_id, "predictions"),
@@ -269,7 +273,10 @@ def eval_agent(
             dnames,
             run_ids=[f"{commit_id}_{i}" for i in range(len(dnames))],
             output_dir=os.path.join(output_dir, commit_id),
-            num_eval_procs=min(max_workers, len(tasks)),
+            num_eval_procs=min(
+                current_worker_limit(max_workers, worker_limit_provider),
+                len(tasks),
+            ),
         )
         safe_log("Start get_performance")
 

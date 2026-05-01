@@ -62,6 +62,56 @@ python -m polyglot.prepare_polyglot_dataset
 ./run.sh
 ```
 
+Each run writes a worker-control file at
+`output_hgm/<run>/control/workers.json` with default contents like:
+
+```json
+{"max_workers": 4}
+```
+
+HGM polls this file while the run is active. Increasing `max_workers` allows
+more new HGM and evaluation tasks to start. Decreasing it does not stop or kill
+in-flight work; it only prevents new launches until active work drops below the
+new limit. Invalid, missing, or non-positive values are ignored and the previous
+valid limit remains in use.
+
+Use an atomic replace when changing workers:
+
+```bash
+printf '{"max_workers": 12}\n' > output_hgm/<run>/control/workers.json.tmp
+mv output_hgm/<run>/control/workers.json.tmp output_hgm/<run>/control/workers.json
+```
+
+## NVIDIA Rollout Archive
+
+For the budgeted NVIDIA variant, use GPT-5.5 for meta decisions and Nemotron 3
+Super for downstream SWE-bench evaluation:
+
+```bash
+python3 scripts/hgm_nvidia_rollout.py run \
+  --stage smoke:20:1 \
+  --stage trend_a:200:4 \
+  --stage trend_b:200:4 \
+  --max-billable-usd 900
+```
+
+The rollout script creates `archives/hgm_nvidia_rollout_<timestamp>/`, copies
+each HGM output directory, snapshots config/git/env/model aliases, records live
+endpoint canaries, writes `reports/performance_over_time.csv` and
+`reports/token_cost_ledger.csv`, builds `manifest.json`, verifies SHA256s, and
+packages the same archive as `.tar.gz`.
+
+To archive an existing run directory without launching new evaluations:
+
+```bash
+python3 scripts/hgm_nvidia_rollout.py archive \
+  --archive-dir archives/hgm_nvidia_rollout_manual \
+  --run-dir output_hgm/<run_id>
+
+python3 scripts/hgm_nvidia_rollout.py verify \
+  --archive-dir archives/hgm_nvidia_rollout_manual
+```
+
 ## Safety Consideration
 > [!WARNING]  
 > This repository involves executing untrusted, model-generated code. We strongly advise users to be aware of the associated safety risks. While it is highly unlikely that such code will perform overtly malicious actions under our current settings and with the models we use, it may still behave destructively due to limitations in model capability or alignment. By using this repository, you acknowledge and accept these risks.

@@ -4,7 +4,6 @@ import argparse
 import datetime
 import json
 import os
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 import docker
@@ -18,17 +17,15 @@ from swe_bench.utils import (copy_from_container, copy_to_container,
                              log_container_output, remove_existing_container,
                              safe_log, setup_logger)
 from utils.common_utils import load_json_file
+from utils.worker_control import current_worker_limit, run_dynamic_tasks
 
 llm = ""  # Global variable to hold the LLM model name or path
 timeout = 1800
 
 
 def nvidia_inference_env_vars():
-    return {
-        key: value
-        for key, value in os.environ.items()
-        if key == "NVIDIA_API_KEY" or value.startswith("sk-")
-    }
+    value = os.environ.get("NVIDIA_API_KEY", "")
+    return {"NVIDIA_API_KEY": value} if value else {}
 
 
 def process_entry(
@@ -274,9 +271,10 @@ def harness(
     model_patch_paths=None,
     pred_dname="./swe_bench/predictions",
     init_agent_path=".",
+    worker_limit_provider=None,
 ):
     """
-    Parallel processing harness using ThreadPoolExecutor.
+    Parallel processing harness using dynamic worker limits.
 
     Args:
         test_task_list: List of task IDs to process (None for all)
@@ -299,12 +297,17 @@ def harness(
 
     # Prepare the dataset entries
     entries = list(dataset)
-    entries = [entry for entry in entries if entry["instance_id"] in test_task_list]
+    if test_task_list is not None:
+        entries = [entry for entry in entries if entry["instance_id"] in test_task_list]
 
     # Build the environment images
     client = docker.from_env()
+    build_workers = min(
+        current_worker_limit(max_workers, worker_limit_provider),
+        len(entries) or 1,
+    )
     build_env_images(
-        client, dataset=entries, force_rebuild=False, max_workers=max_workers
+        client, dataset=entries, force_rebuild=False, max_workers=build_workers
     )
     # Get all subdirectories under pred_dname
     subdirs = [d for d in pred_dname.iterdir() if d.is_dir()]
@@ -315,32 +318,36 @@ def harness(
 
     print(f"Starting evaluation {0} for model {model_name_or_path}")
 
-    # Process entries in parallel
-    with ThreadPoolExecutor(max_workers=max_workers) as executor:
-        # Submit all tasks
-        future_to_entry = {
-            executor.submit(
-                process_entry,
-                entry,
-                out_dname,
-                model_name_or_path_inst,
-                model_patch_paths,
-                init_agent_path,
-            ): entry
-            for entry in entries
-        }
+    def entry_worker_limit():
+        return min(
+            current_worker_limit(max_workers, worker_limit_provider),
+            len(entries) or 1,
+        )
 
-        # Process completed tasks as they finish
-        for future in as_completed(future_to_entry):
-            result = future.result()
-            if result["success"]:
-                print(
-                    f"Successfully processed entry {result['instance_id']} for eval {0}"
-                )
-            else:
-                print(
-                    f"Failed to process entry {result['instance_id']} for eval {0}: {result.get('error', 'Unknown error')}"
-                )
+    def run_entry(entry):
+        return process_entry(
+            entry,
+            out_dname,
+            model_name_or_path_inst,
+            model_patch_paths,
+            init_agent_path=init_agent_path,
+        )
+
+    def report_result(result):
+        if result["success"]:
+            print(f"Successfully processed entry {result['instance_id']} for eval {0}")
+        else:
+            print(
+                f"Failed to process entry {result['instance_id']} for eval {0}: "
+                f"{result.get('error', 'Unknown error')}"
+            )
+
+    run_dynamic_tasks(
+        entries,
+        run_entry,
+        entry_worker_limit,
+        on_result=report_result,
+    )
 
     # Process all evaluations in parallel
     print(f"All evaluations completed for model {model_name_or_path}")

@@ -6,13 +6,12 @@ import json
 import math
 import os
 import random
+import shutil
 import string
 import threading
 import time
 import traceback
 from collections import defaultdict
-from concurrent.futures import (ProcessPoolExecutor, ThreadPoolExecutor,
-                                TimeoutError, as_completed)
 from statistics import stdev
 
 import numpy as np
@@ -25,6 +24,31 @@ from tree import Node
 from utils.common_utils import load_json_file
 from utils.docker_utils import copy_src_files, setup_logger
 from utils.evo_utils import load_hgm_metadata
+from utils.worker_control import WorkerControl, run_dynamic_tasks
+
+
+def _initial_agent_is_complete(agent_dir, expected_task_count):
+    metadata_path = os.path.join(agent_dir, "metadata.json")
+    if expected_task_count <= 0 or not os.path.exists(metadata_path):
+        return False
+    try:
+        metadata = load_json_file(metadata_path)
+    except Exception:
+        return False
+    overall = metadata.get("overall_performance", {})
+    submitted_ids = overall.get("total_submitted_ids", [])
+    submitted_instances = overall.get("total_submitted_instances", 0)
+    return (
+        submitted_instances >= expected_task_count
+        and len(set(submitted_ids)) >= expected_task_count
+    )
+
+
+def _copy_initial_agent(agent_dir, output_dir):
+    target_dir = os.path.join(output_dir, "initial")
+    if os.path.exists(target_dir):
+        shutil.rmtree(target_dir)
+    shutil.copytree(agent_dir, target_dir, symlinks=True)
 
 
 def update_metadata(output_dir, n_task_evals):
@@ -57,25 +81,40 @@ def initialize_run(
     prevrun_dir=None,
     polyglot=False,
     timeout=3600,
-    max_workers=20
+    max_workers=20,
+    worker_limit_provider=None,
 ):
     hgm_utils.init(polyglot, output_dir, tasks, 0, self_improve_llm, timeout)
 
     # Copy cached initial version into experiment dir
     initial_folder = "initial_swe/" if not polyglot else "initial_polyglot/"
+    initial_agent_dir = os.path.join(initial_folder, initial_agent_name)
     if not prevrun_dir:
-        if not os.path.exists(f"{initial_folder}/{initial_agent_name}"):
-            copy_src_files(f"{initial_folder}/{initial_agent_name}/src", build_image=True)
+        if os.path.exists(initial_agent_dir) and not _initial_agent_is_complete(
+            initial_agent_dir, len(hgm_utils.total_tasks)
+        ):
+            print(
+                f"Removing incomplete cached initial agent at {initial_agent_dir}; "
+                "metadata does not cover the configured task subset."
+            )
+            shutil.rmtree(initial_agent_dir)
+        if not os.path.exists(initial_agent_dir):
+            copy_src_files(os.path.join(initial_agent_dir, "src"), build_image=True)
             hgm_utils.output_dir = initial_folder
             hgm_utils.eval_agent(
                 initial_agent_name,
                 tasks = hgm_utils.total_tasks,
-                max_workers=max_workers,
+                max_workers=(
+                    worker_limit_provider()
+                    if worker_limit_provider is not None
+                    else max_workers
+                ),
+                worker_limit_provider=worker_limit_provider,
                 init_agent_path=f"{initial_folder}/{initial_agent_name}/src",
             )
             hgm_utils.output_dir = output_dir
 
-    os.system(f"cp -r {initial_folder}/{initial_agent_name} {output_dir}/initial")
+    _copy_initial_agent(initial_agent_dir, output_dir)
 
     Node(commit_id="initial")
     if prevrun_dir:
@@ -231,6 +270,12 @@ def main():
         help="Randomness level for evaluation task selection.",
     )
     parser.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="Random seed for task ordering and tree-search sampling.",
+    )
+    parser.add_argument(
         "--initial_agent_name",
         type=str,
         default="default_agent",
@@ -272,6 +317,8 @@ def main():
         overrides["optimization.n_pseudo_descendant_evals"] = args.n_pseudo_descendant_evals
     if args.eval_random_level is not None:
         overrides["optimization.eval_random_level"] = args.eval_random_level
+    if args.seed is not None:
+        overrides["execution.seed"] = args.seed
     if args.polyglot is not None:
         overrides["evaluation.polyglot"] = args.polyglot
     if args.initial_agent_name is not None:
@@ -289,6 +336,9 @@ def main():
     exec_cfg = config.execution
     eval_cfg = config.evaluation
     path_cfg = config.paths
+
+    random.seed(exec_cfg.seed)
+    np.random.seed(exec_cfg.seed)
 
     # Variables for this HGM run
     if path_cfg.output_dir:
@@ -323,6 +373,9 @@ def main():
     self_improve_step.self_improve_llm = llm_cfg.self_improve_llm
     # Initialize logger early
     logger = setup_logger(os.path.join(output_dir, "hgm_outer.log"))
+    worker_control = WorkerControl(output_dir, exec_cfg.max_workers, logger=logger)
+    print(f"Worker control file: {worker_control.control_file}")
+    logger.info(f"Worker control file: {worker_control.control_file}")
     # SWE issues to consider
     if not eval_cfg.polyglot:
         if eval_cfg.full_eval:
@@ -333,7 +386,6 @@ def main():
         else:
             tasks = load_json_file("./swe_bench/subsets/small.json") \
                     + load_json_file("./swe_bench/subsets/medium.json") 
-        random.seed(42)
         random.shuffle(tasks)
     else:
         tasks = load_json_file("./polyglot/subsets/medium.json") + load_json_file(
@@ -348,7 +400,8 @@ def main():
         prevrun_dir=path_cfg.continue_from,
         polyglot=eval_cfg.polyglot,
         timeout=exec_cfg.self_improve_timeout,
-        max_workers=exec_cfg.max_workers
+        max_workers=exec_cfg.max_workers,
+        worker_limit_provider=worker_control.current_max_workers,
     )
     total_num_tasks = len(hgm_utils.total_tasks)
 
@@ -382,11 +435,14 @@ def main():
 
     def expand():
         with lock:
-            nodes = [
+            finite_nodes = [
                 node
                 for node in hgm_utils.nodes.values()
-                if np.isfinite(node.mean_utility) and node.mean_utility > 0
+                if np.isfinite(node.mean_utility)
             ]
+            nodes = [node for node in finite_nodes if node.mean_utility > 0] or finite_nodes
+            if not nodes:
+                return
             decendant_evals = [
                 node.get_decendant_evals(num_pseudo=opt_cfg.n_pseudo_descendant_evals)
                 for node in nodes
@@ -452,6 +508,8 @@ def main():
         evals = hgm_utils.eval_agent(
             selected_node.commit_id,
             tasks=[selected_node_tasks],
+            max_workers=worker_control.current_max_workers(),
+            worker_limit_provider=worker_control.current_max_workers,
             init_agent_path=src_path,
         )
         with lock:
@@ -460,24 +518,18 @@ def main():
             update_metadata(output_dir, hgm_utils.n_task_evals)
 
     try:
-        with ThreadPoolExecutor(max_workers=exec_cfg.max_workers) as executor:
-            futures = [
-                executor.submit(expand)
-                for _ in range(
-                    len(hgm_utils.nodes) - 1,
-                    min(5, int(exec_cfg.max_workers**opt_cfg.alpha)),
-                )
-            ]
-            for future in as_completed(futures):
-                future.result()
+        warmup_target = min(5, int(worker_control.current_max_workers() ** opt_cfg.alpha))
+        run_dynamic_tasks(
+            range(len(hgm_utils.nodes) - 1, warmup_target),
+            lambda _: expand(),
+            worker_control.current_max_workers,
+        )
 
-        with ThreadPoolExecutor(max_workers=exec_cfg.max_workers) as executor:
-            futures = [
-                executor.submit(sample)
-                for _ in range(int(exec_cfg.max_task_evals * 100))
-            ]
-            for future in as_completed(futures):
-                future.result()
+        run_dynamic_tasks(
+            range(int(exec_cfg.max_task_evals * 100)),
+            lambda _: sample(),
+            worker_control.current_max_workers,
+        )
 
     except Exception as e:
         logger.error(f"Error: {e}")
