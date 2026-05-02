@@ -56,7 +56,7 @@ export function OverviewPage({
               <Target size={22} /> {totalEvals}
             </span>
           }
-          detail="completed across stages"
+          detail="completed across independent budget-ladder runs"
         />
         <StatusCard
           label="Selected node"
@@ -131,4 +131,3 @@ export function OverviewPage({
     </div>
   );
 }
-

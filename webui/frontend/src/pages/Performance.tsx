@@ -17,11 +17,11 @@ export function PerformancePage({
           <span>NVIDIA rollout analog, not a paper reproduction</span>
         </div>
         <p>
-          This chart shows the best-found score over cumulative HGM task evaluations for this rollout. It does not
-          include DGM/SICA baselines, and low-sample best nodes are flagged elsewhere in the workbench.
+          This chart shows best-found score across the budget ladder by placing each independent HGM execution on a
+          cumulative task-evaluation axis. It is useful for visualizing the staged rollout, but run-to-run comparisons
+          should use the registry group and saved aggregate views because each Trend run is a separate execution.
         </p>
       </section>
     </div>
   );
 }
-

@@ -213,6 +213,8 @@ describe("App", () => {
 
     fireEvent.click(screen.getByText("Overview"));
     await waitFor(() => expect(screen.getAllByText(/trend_c/i).length).toBeGreaterThan(0));
+    expect(screen.getByText(/Budget Ladder Runs/i)).toBeInTheDocument();
+    expect(screen.getByText(/independent HGM executions/i)).toBeInTheDocument();
     expect(screen.getByText(/Run Ladder/i)).toBeInTheDocument();
     expect(screen.getByText(/Figure 1 Panel 2 Analog/i)).toBeInTheDocument();
     expect(screen.getByText(/HGM Lineage Preview/i)).toBeInTheDocument();

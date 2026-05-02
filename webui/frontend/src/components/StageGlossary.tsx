@@ -5,9 +5,13 @@ export function StageGlossary({ stages }: { stages: StageSummary[] }) {
   return (
     <section className="panel">
       <div className="panel-heading">
-        <h2>Run Ladder</h2>
-        <span>What smoke, Trend A, Trend B, Trend C, and Trend D mean</span>
+        <h2>Budget Ladder Runs</h2>
+        <span>Run Ladder labels, not one continuous job</span>
       </div>
+      <p className="muted">
+        Smoke, Trend A, Trend B, Trend C, and Trend D are independent HGM executions that reuse the same rollout
+        configuration family so we can compare performance and variance at different evaluation budgets.
+      </p>
       <div className="stage-grid">
         {stages.map((stage) => (
           <article className={`stage-card ${stage.caveats.length ? "warning" : ""}`} key={stage.label}>
@@ -35,4 +39,3 @@ export function StageGlossary({ stages }: { stages: StageSummary[] }) {
     </section>
   );
 }
-
