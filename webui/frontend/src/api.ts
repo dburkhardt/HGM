@@ -5,6 +5,8 @@ import type {
   FailureEvent,
   LineageGraph,
   NodeDetail,
+  NodeSourceContent,
+  NodeSourceSummary,
   PerformancePoint,
   PerformanceSeriesPoint,
   RegistryRunSummary,
@@ -29,6 +31,12 @@ export const api = {
   lineage: (runId: string) => getJson<LineageGraph>(`/api/lineage/${encodeURIComponent(runId)}`),
   node: (runId: string, commitId: string) =>
     getJson<NodeDetail>(`/api/nodes/${encodeURIComponent(runId)}/${encodeURIComponent(commitId)}`),
+  nodeSource: (runId: string, commitId: string) =>
+    getJson<NodeSourceSummary>(`/api/nodes/${encodeURIComponent(runId)}/${encodeURIComponent(commitId)}/source`),
+  nodeSourceFile: (runId: string, commitId: string, path: string) =>
+    getJson<NodeSourceContent>(
+      `/api/nodes/${encodeURIComponent(runId)}/${encodeURIComponent(commitId)}/source/file?path=${encodeURIComponent(path)}`
+    ),
   failures: () => getJson<FailureEvent[]>("/api/failures"),
   files: () => getJson<ArchiveFile[]>("/api/archive/files"),
   runs: () => getJson<RegistryRunSummary[]>("/api/runs"),

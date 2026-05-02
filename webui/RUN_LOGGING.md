@@ -13,6 +13,31 @@ The workbench has a small run registry at `webui_data/runs.json`. It is the loca
 - `archive_run_id`: the run id inside the archive metadata. This links the registry entry to lineage, patches, failures, and performance points.
 - `view`: a saved aggregation over one group or run subset. This is how comparison charts are defined.
 
+## Storage Model
+
+Use three storage layers:
+
+- Git/GitHub: reconstructed node source files, `model_patch.diff`, `node.json`, lineage JSON, configs, and short summaries.
+- Workbench registry/API: run names, groups, metric aggregation, lineage lookup, file search, and URL routing state.
+- Archive/object storage: raw SWE harness logs, prediction dumps, compressed archives, generated caches, and other bulky outputs.
+
+The `Files` tab on a run page reads reconstructed node source snapshots from the backend. To create a GitHub-browsable mirror, run:
+
+```bash
+python3 webui/export_git_mirror.py \
+  --archive-dir /home/ubuntu/git-repos/HGM/archives/hgm_nvidia_rollout_20260430T221349Z \
+  --output-root /home/ubuntu/git-repos/HGM/output_hgm \
+  --mirror-dir webui_data/git_mirror \
+  --clean \
+  --init-git
+```
+
+For a quick smoke export, add:
+
+```bash
+--run-id hgm_nvidia_rollout_20260430T221349Z_trend_b --max-nodes 1
+```
+
 ## Add A Run
 
 Edit `webui_data/runs.json` and append a `runs[]` entry:

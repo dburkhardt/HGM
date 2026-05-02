@@ -12,6 +12,8 @@ def write_minimal_archive(tmp_path: Path) -> Path:
     (archive / "control").mkdir()
     run_dir = archive / "runs" / "rollout_trend_a"
     run_dir.mkdir(parents=True)
+    initial_src = run_dir / "initial" / "src"
+    initial_src.mkdir(parents=True)
 
     artifacts = [
         {
@@ -26,6 +28,8 @@ def write_minimal_archive(tmp_path: Path) -> Path:
         },
     ]
     (archive / "manifest.json").write_text(json.dumps({"artifacts": artifacts}))
+    (initial_src / "coding_agent.py").write_text("def forward():\n    return 'base'\n")
+    (initial_src / "README.md").write_text("# Initial agent\n")
     (archive / "README.md").write_text(
         "- Estimated billable spend in parsed logs: $12.50\n"
     )
@@ -88,6 +92,19 @@ def write_minimal_archive(tmp_path: Path) -> Path:
     (run_dir / "hgm_metadata.jsonl").write_text(
         '{\n  "n_task_evals": 1,\n  "nodes": [{"id": 1, "parent_id": 0, "commit_id": "commit_a", "mean_utility": 0.0, "num_evals": 1}]\n}\n'
         '{\n  "n_task_evals": 2,\n  "nodes": [{"id": 1, "parent_id": 0, "commit_id": "commit_a", "mean_utility": 0.5, "num_evals": 2}]\n}\n'
+    )
+    node_dir = run_dir / "commit_a"
+    node_dir.mkdir()
+    (node_dir / "metadata.json").write_text(json.dumps({"run_id": "commit_a", "parent_commit": "initial"}))
+    (node_dir / "model_patch.diff").write_text(
+        "diff --git a/coding_agent.py b/coding_agent.py\n"
+        "index 1111111..2222222 100644\n"
+        "--- a/coding_agent.py\n"
+        "+++ b/coding_agent.py\n"
+        "@@ -1,2 +1,2 @@\n"
+        " def forward():\n"
+        "-    return 'base'\n"
+        "+    return 'patched'\n"
     )
     return archive
 

@@ -33,6 +33,8 @@ interface RouteState {
   runId: string | null;
   nodeId: string | null;
   tab: RunTab | null;
+  fileNodeId: string | null;
+  filePath: string | null;
 }
 
 const validPages = new Set<PageKey>([
@@ -45,7 +47,7 @@ const validPages = new Set<PageKey>([
   "failures",
   "archive"
 ]);
-const validRunTabs = new Set<RunTab>(["summary", "lineage", "nodes", "failures", "artifacts"]);
+const validRunTabs = new Set<RunTab>(["summary", "lineage", "nodes", "failures", "files"]);
 
 function readRoute(): RouteState {
   const params = new URLSearchParams(window.location.search);
@@ -55,17 +57,27 @@ function readRoute(): RouteState {
       page: "run",
       runId: params.get("run"),
       nodeId: params.get("node"),
-      tab: "lineage"
+      tab: "lineage",
+      fileNodeId: null,
+      filePath: null
     };
   }
   const page = rawPage && validPages.has(rawPage as PageKey) ? (rawPage as PageKey) : "runs";
   const rawTab = params.get("tab");
-  const tab = page === "run" && rawTab && validRunTabs.has(rawTab as RunTab) ? (rawTab as RunTab) : page === "run" ? "summary" : null;
+  const normalizedTab = rawTab === "artifacts" ? "files" : rawTab;
+  const tab =
+    page === "run" && normalizedTab && validRunTabs.has(normalizedTab as RunTab)
+      ? (normalizedTab as RunTab)
+      : page === "run"
+        ? "summary"
+        : null;
   return {
     page,
     runId: params.get("run"),
     nodeId: params.get("node"),
-    tab
+    tab,
+    fileNodeId: params.get("fileNode"),
+    filePath: params.get("filePath")
   };
 }
 
@@ -75,6 +87,8 @@ function routeSearch(route: RouteState): string {
   if (route.runId) params.set("run", route.runId);
   if (route.page === "run" && route.tab) params.set("tab", route.tab);
   if (route.nodeId) params.set("node", route.nodeId);
+  if (route.page === "run" && route.tab === "files" && route.fileNodeId) params.set("fileNode", route.fileNodeId);
+  if (route.page === "run" && route.tab === "files" && route.filePath) params.set("filePath", route.filePath);
   return `?${params.toString()}`;
 }
 
@@ -134,7 +148,9 @@ function Workbench() {
       page: nextPage,
       runId: null,
       nodeId: null,
-      tab: null
+      tab: null,
+      fileNodeId: null,
+      filePath: null
     });
   };
   const selectedRun = runs.data?.find(({ run }) => run.archive_run_id === defaultRunId || run.id === defaultRunId) ?? null;
@@ -157,7 +173,9 @@ function Workbench() {
         <RunsPage
           runs={runs.data ?? []}
           groups={runGroups.data ?? []}
-          onOpenRun={(archiveRunId) => navigate({ page: "run", runId: archiveRunId, nodeId: null, tab: "summary" })}
+          onOpenRun={(archiveRunId) =>
+            navigate({ page: "run", runId: archiveRunId, nodeId: null, tab: "summary", fileNodeId: null, filePath: null })
+          }
         />
       )}
       {route.page === "run" && (
@@ -165,11 +183,25 @@ function Workbench() {
           run={selectedRun}
           graph={lineage.data}
           failures={failures.data ?? []}
-          files={files.data ?? []}
           tab={route.tab ?? "summary"}
-          onBack={() => navigate({ page: "runs", runId: null, nodeId: null, tab: null })}
+          fileNodeId={route.fileNodeId}
+          filePath={route.filePath}
+          onBack={() => navigate({ page: "runs", runId: null, nodeId: null, tab: null, fileNodeId: null, filePath: null })}
           onSelectNode={openNode}
-          onTabChange={(tab) => navigate({ page: "run", runId: defaultRunId, nodeId: null, tab })}
+          onSelectFileNode={(commitId) =>
+            navigate({ page: "run", runId: defaultRunId, nodeId: null, tab: "files", fileNodeId: commitId, filePath: null })
+          }
+          onSelectFilePath={(path) => navigate({ page: "run", runId: defaultRunId, nodeId: null, tab: "files", filePath: path })}
+          onTabChange={(tab) =>
+            navigate({
+              page: "run",
+              runId: defaultRunId,
+              nodeId: null,
+              tab,
+              fileNodeId: tab === "files" ? route.fileNodeId : null,
+              filePath: tab === "files" ? route.filePath : null
+            })
+          }
         />
       )}
       {route.page === "compare" && <ComparePage views={views.data ?? []} aggregate={aggregate.data} />}

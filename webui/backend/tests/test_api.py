@@ -44,6 +44,38 @@ def test_archive_file_endpoint_returns_text(client, tmp_path):
     assert "run_id" in response.text
 
 
+def test_node_source_endpoint_materializes_patched_source(client):
+    response = client.get("/api/nodes/rollout_trend_a/commit_a/source")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["run_id"] == "rollout_trend_a"
+    assert payload["commit_id"] == "commit_a"
+    assert payload["applied"] is True
+    assert any(file["path"] == "coding_agent.py" for file in payload["files"])
+
+
+def test_node_source_file_endpoint_returns_patched_content(client):
+    response = client.get(
+        "/api/nodes/rollout_trend_a/commit_a/source/file",
+        params={"path": "coding_agent.py"},
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["path"] == "coding_agent.py"
+    assert "return 'patched'" in payload["content"]
+
+
+def test_node_source_file_endpoint_rejects_path_traversal(client):
+    response = client.get(
+        "/api/nodes/rollout_trend_a/commit_a/source/file",
+        params={"path": "../metadata.json"},
+    )
+
+    assert response.status_code == 400
+
+
 def test_file_endpoint_rejects_path_traversal(client):
     response = client.get("/api/archive/file", params={"path": "../../etc/passwd"})
 

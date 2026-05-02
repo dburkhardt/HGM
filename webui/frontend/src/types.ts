@@ -93,6 +93,32 @@ export interface NodeDetail {
   diff: DiffSummary;
 }
 
+export interface NodeSourceFile {
+  path: string;
+  name: string;
+  size_bytes: number;
+  kind: "text" | "binary" | "large";
+  language: string | null;
+}
+
+export interface NodeSourceSummary {
+  run_id: string;
+  commit_id: string;
+  root_path: string;
+  applied: boolean;
+  error: string | null;
+  files: NodeSourceFile[];
+}
+
+export interface NodeSourceContent {
+  path: string;
+  size_bytes: number;
+  kind: "text" | "binary" | "large";
+  language: string | null;
+  content: string | null;
+  truncated: boolean;
+}
+
 export interface FailureEvent {
   stage_label: string | null;
   category: string;

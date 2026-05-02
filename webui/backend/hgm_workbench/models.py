@@ -105,6 +105,32 @@ class NodeDetail(WorkbenchModel):
     diff: DiffSummary = DiffSummary(available=False)
 
 
+class NodeSourceFile(WorkbenchModel):
+    path: str
+    name: str
+    size_bytes: int
+    kind: Literal["text", "binary", "large"] = "text"
+    language: str | None = None
+
+
+class NodeSourceSummary(WorkbenchModel):
+    run_id: str
+    commit_id: str
+    root_path: str
+    applied: bool
+    error: str | None = None
+    files: list[NodeSourceFile]
+
+
+class NodeSourceContent(WorkbenchModel):
+    path: str
+    size_bytes: int
+    kind: Literal["text", "binary", "large"] = "text"
+    language: str | None = None
+    content: str | None = None
+    truncated: bool = False
+
+
 class FailureEvent(WorkbenchModel):
     stage_label: str | None = None
     category: str

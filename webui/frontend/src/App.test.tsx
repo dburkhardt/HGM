@@ -111,6 +111,25 @@ const failures = [
   }
 ];
 const files = [{ path: "reports/best_node.json", size_bytes: 279, sha256: "abc", kind: "text" }];
+const sourceSummary = {
+  run_id: "rollout_trend_b",
+  commit_id: "commit_best",
+  root_path: "/tmp/source_snapshots/rollout_trend_b/commit_best",
+  applied: true,
+  error: null,
+  files: [
+    { path: "README.md", name: "README.md", size_bytes: 12, kind: "text", language: "markdown" },
+    { path: "coding_agent.py", name: "coding_agent.py", size_bytes: 120, kind: "text", language: "python" }
+  ]
+};
+const sourceContent = {
+  path: "coding_agent.py",
+  size_bytes: 120,
+  kind: "text",
+  language: "python",
+  content: "def forward():\n    return 'patched'\n",
+  truncated: false
+};
 const runs = [
   {
     run: {
@@ -254,6 +273,10 @@ describe("App", () => {
                         ? lineageRuns
                         : path.includes("/api/lineage/")
                           ? lineage
+                          : path.includes("/source/file")
+                            ? sourceContent
+                            : path.includes("/source")
+                              ? sourceSummary
                           : path.includes("/api/nodes/")
                             ? {
                                 run_id: "rollout_trend_b",
@@ -412,5 +435,22 @@ describe("App", () => {
     expect(screen.getByText(/ignored 1 generated file/i)).toBeInTheDocument();
     expect(screen.queryByText(/__pycache__/i)).not.toBeInTheDocument();
     expect(screen.getAllByText(/def _build_forward_instruction/i).length).toBeGreaterThan(0);
+  });
+
+  it("opens a run file browser for reconstructed node source and deep-links the selected file", async () => {
+    render(<App />);
+
+    await waitFor(() => expect(screen.getByText(/blue-anvil/i)).toBeInTheDocument());
+    fireEvent.click(screen.getByText(/blue-anvil/i));
+    fireEvent.click(screen.getByRole("tab", { name: "Files" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /coding_agent.py/i })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: /coding_agent.py/i }));
+
+    await waitFor(() => expect(screen.getByText(/return 'patched'/i)).toBeInTheDocument());
+    expect(screen.getByText(/Reconstructed Source/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/commit_best/i).length).toBeGreaterThan(0);
+    expect(window.location.search).toContain("tab=files");
+    expect(window.location.search).toContain("fileNode=commit_best");
+    expect(window.location.search).toContain("filePath=coding_agent.py");
   });
 });

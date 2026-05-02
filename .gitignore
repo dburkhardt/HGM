@@ -19,6 +19,8 @@ initial_swe/
 initial_polyglot/
 results/
 output_hgm/
+webui_data/source_snapshots/
+webui_data/git_mirror*/
 
 polyglot/polyglot_benchmark_metadata.json
 polyglot/polyglot-benchmark/

@@ -120,6 +120,22 @@ button {
   color: #b42318;
 }
 
+.status-pill.success {
+  border-color: #abefc6;
+  color: #067647;
+}
+
+.status-pill.warning {
+  border-color: #fedf89;
+  color: #b54708;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .page-stack {
   display: grid;
   gap: 16px;
@@ -791,6 +807,115 @@ button {
   grid-template-columns: minmax(320px, 1fr) 130px 100px;
 }
 
+.node-files-panel .panel-heading {
+  align-items: center;
+}
+
+.node-file-browser {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.85fr) minmax(280px, 1.1fr) minmax(420px, 1.8fr);
+  gap: 14px;
+  min-height: 620px;
+}
+
+.node-file-column,
+.source-preview-column {
+  min-width: 0;
+  border: 1px solid #e4e7ec;
+  border-radius: 8px;
+  background: #fcfcfd;
+  padding: 12px;
+}
+
+.node-file-column h3,
+.source-preview-header h3 {
+  margin: 0 0 10px;
+}
+
+.node-file-list,
+.source-browser-files {
+  display: grid;
+  gap: 8px;
+  max-height: 560px;
+  overflow: auto;
+}
+
+.node-file-row,
+.source-file-row {
+  width: 100%;
+  border: 1px solid #e4e7ec;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #344054;
+  display: grid;
+  gap: 8px;
+  align-items: center;
+  padding: 9px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.node-file-row {
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+}
+
+.source-file-row {
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+}
+
+.node-file-row.active,
+.source-file-row.active {
+  border-color: #155eef;
+  background: #eff4ff;
+}
+
+.node-file-row span,
+.source-file-row span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.node-file-row em,
+.source-file-row em {
+  display: block;
+  color: #667085;
+  font-size: 12px;
+  font-style: normal;
+  overflow-wrap: anywhere;
+}
+
+.source-preview-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.source-preview-header p {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.source-preview-header span {
+  color: #155eef;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.source-code-preview {
+  margin: 0;
+  padding: 12px;
+  min-height: 520px;
+  max-height: 620px;
+  overflow: auto;
+  background: #101828;
+  color: #e6e7eb;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .drawer {
   position: fixed;
   top: 0;
@@ -989,6 +1114,7 @@ code {
   .run-summary-grid,
   .node-metric-grid,
   .node-relation-grid,
+  .node-file-browser,
   .node-list-row,
   .file-row,
   .run-detail-page-header {

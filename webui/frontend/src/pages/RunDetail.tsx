@@ -2,17 +2,18 @@ import { ArrowLeft, GitBranch } from "lucide-react";
 
 import type { SelectedNode } from "../App";
 import { confidenceLabel } from "../api";
-import type { ArchiveFile, FailureEvent, LineageGraph, RegistryRunSummary } from "../types";
+import type { FailureEvent, LineageGraph, RegistryRunSummary } from "../types";
 import { LineageGraphView } from "./Lineage";
+import { NodeFilesBrowser } from "./NodeFiles";
 
-export type RunTab = "summary" | "lineage" | "nodes" | "failures" | "artifacts";
+export type RunTab = "summary" | "lineage" | "nodes" | "failures" | "files";
 
 const tabs: { key: RunTab; label: string }[] = [
   { key: "summary", label: "Summary" },
   { key: "lineage", label: "Lineage" },
   { key: "nodes", label: "Nodes" },
   { key: "failures", label: "Failures" },
-  { key: "artifacts", label: "Artifacts" }
+  { key: "files", label: "Files" }
 ];
 
 function scoreLabel(score: number | null): string {
@@ -28,19 +29,25 @@ export function RunDetailPage({
   run,
   graph,
   failures,
-  files,
   tab,
+  fileNodeId,
+  filePath,
   onBack,
   onSelectNode,
+  onSelectFileNode,
+  onSelectFilePath,
   onTabChange
 }: {
   run: RegistryRunSummary | null;
   graph?: LineageGraph;
   failures: FailureEvent[];
-  files: ArchiveFile[];
   tab: RunTab;
+  fileNodeId: string | null;
+  filePath: string | null;
   onBack: () => void;
   onSelectNode: (node: SelectedNode) => void;
+  onSelectFileNode: (commitId: string) => void;
+  onSelectFilePath: (path: string) => void;
   onTabChange: (tab: RunTab) => void;
 }) {
   if (!run) {
@@ -201,22 +208,15 @@ export function RunDetailPage({
         </section>
       )}
 
-      {tab === "artifacts" && (
-        <section className="panel">
-          <div className="panel-heading">
-            <h2>Artifacts</h2>
-            <span>{files.length} indexed files</span>
-          </div>
-          <div className="file-table">
-            {files.slice(0, 100).map((file) => (
-              <div className="file-row" key={file.path}>
-                <span>{file.path}</span>
-                <span>{file.kind}</span>
-                <span>{file.size_bytes.toLocaleString()} bytes</span>
-              </div>
-            ))}
-          </div>
-        </section>
+      {tab === "files" && (
+        <NodeFilesBrowser
+          graph={graph}
+          bestCommitId={run.metrics.best_commit_id}
+          selectedCommitId={fileNodeId}
+          selectedPath={filePath}
+          onSelectNode={onSelectFileNode}
+          onSelectPath={onSelectFilePath}
+        />
       )}
     </div>
   );
