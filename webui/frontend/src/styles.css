@@ -326,7 +326,7 @@ button {
 
 .run-row {
   display: grid;
-  grid-template-columns: minmax(190px, 1.4fr) minmax(210px, 1.2fr) minmax(92px, 0.55fr) minmax(92px, 0.55fr) minmax(86px, 0.5fr) minmax(110px, 0.55fr);
+  grid-template-columns: 34px minmax(180px, 1fr) minmax(280px, 1.5fr) minmax(92px, 0.45fr) minmax(92px, 0.45fr) minmax(86px, 0.4fr);
   gap: 14px;
   border-bottom: 1px solid #eef2f6;
   padding: 12px 0;
@@ -343,6 +343,13 @@ button {
 
 .run-row.warning {
   background: #fffcf5;
+}
+
+.run-row.group-row {
+  align-items: center;
+  background: #f2f4f7;
+  border-bottom-color: #d0d5dd;
+  font-weight: 650;
 }
 
 .run-row.clickable {
@@ -362,6 +369,11 @@ button {
 .run-row p {
   margin: 4px 0 0;
   color: #475467;
+}
+
+.run-description {
+  color: #475467;
+  line-height: 1.35;
 }
 
 .run-name,
@@ -389,6 +401,31 @@ button {
 .run-actions {
   align-items: flex-start;
   flex-direction: column;
+}
+
+.metric-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.metric-help {
+  display: inline-grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border: 1px solid #98a2b3;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #475467;
+  font-size: 11px;
+  line-height: 1;
+  cursor: help;
+}
+
+.icon-button.compact {
+  width: 28px;
+  height: 28px;
 }
 
 .config-grid {

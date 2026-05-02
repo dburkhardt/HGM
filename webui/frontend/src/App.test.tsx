@@ -89,6 +89,47 @@ const files = [{ path: "reports/best_node.json", size_bytes: 279, sha256: "abc",
 const runs = [
   {
     run: {
+      id: "run_hgm_nvidia_20260430_trend_a",
+      codename: "green-signal",
+      display_name: "Trend Run A",
+      group: "initial test with nemotron",
+      job_type: "budget_ladder_stage",
+      status: "completed",
+      tags: ["trend"],
+      notes: "First independent trend run to look for improvement signal.",
+      archive_dir: "/archive",
+      archive_run_id: "rollout_trend_a",
+      output_dir: "/archive/runs/trend_a",
+      created_at: "2026-04-30T21:13:49Z",
+      config: {
+        self_improve_llm: "gpt-5.5",
+        diagnose_llm: "gpt-5.5",
+        downstream_llm: "nemotron-3-super",
+        task_subset: "SWE-Verified-60",
+        alpha: 0.6,
+        beta: 1.0,
+        cool_down: false,
+        seed: 42,
+        planned_evals: 150,
+        max_workers: 12
+      }
+    },
+    metrics: {
+      actual_evals: 150,
+      planned_evals: 150,
+      estimated_billable_usd: 0,
+      best_mean_utility: 0.625,
+      best_commit_id: "commit_trend_a",
+      best_num_evals: 8,
+      low_confidence: true,
+      failure_count: 3,
+      artifact_count: 10039,
+      partial: false,
+      warnings: []
+    }
+  },
+  {
+    run: {
       id: "run_hgm_nvidia_20260430_trend_b",
       codename: "blue-anvil",
       display_name: "Trend Run B",
@@ -133,11 +174,11 @@ const groups = [
   {
     group: "initial test with nemotron",
     display_name: "Initial Test With Nemotron",
-    run_count: 1,
-    actual_evals: 250,
+    run_count: 2,
+    actual_evals: 400,
     estimated_billable_usd: 0,
     best_score_max: 1,
-    failure_count: 0
+    failure_count: 3
   }
 ];
 const views = [
@@ -231,5 +272,28 @@ describe("App", () => {
     expect(screen.getByText("Open lineage")).toBeInTheDocument();
     expect(screen.getByText("Open best node")).toBeInTheDocument();
     expect(screen.getByText("SWE-Verified-60")).toBeInTheDocument();
+  });
+
+  it("groups runs with per-run descriptions and metric definitions", async () => {
+    render(<App />);
+
+    await waitFor(() => expect(screen.getByText(/blue-anvil/i)).toBeInTheDocument());
+    expect(screen.getByText("Description")).toBeInTheDocument();
+    expect(screen.getByText(/First independent trend run/i)).toBeInTheDocument();
+    expect(screen.getByText(/Independent HGM execution using/i)).toBeInTheDocument();
+    expect(screen.getByText(/initial test with nemotron/i)).toBeInTheDocument();
+    expect(screen.getByText("(2 runs)")).toBeInTheDocument();
+    expect(screen.getByText("400")).toBeInTheDocument();
+    expect(screen.queryByText(/0\.667 best/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/400 total/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Score: Mean utility.*Higher is better/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Evals: Completed task evaluations/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Failures: Parsed failure events.*Lower is better/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Collapse Initial Test With Nemotron/i }));
+    expect(screen.queryByText(/blue-anvil/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Expand Initial Test With Nemotron/i }));
+    expect(screen.getByText(/blue-anvil/i)).toBeInTheDocument();
   });
 });
