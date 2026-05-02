@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { GitBranch, X } from "lucide-react";
+import { FileCode2, GitBranch, X } from "lucide-react";
 
 import { api, confidenceLabel } from "../api";
 import type { SelectedNode } from "../App";
@@ -69,12 +69,14 @@ export function NodeDrawer({
   lineage,
   selected,
   onClose,
-  onSelectNode
+  onSelectNode,
+  onOpenSource
 }: {
   lineage?: LineageGraph;
   selected: SelectedNode | null;
   onClose: () => void;
   onSelectNode: (node: SelectedNode) => void;
+  onOpenSource: (node: SelectedNode, path: string | null) => void;
 }) {
   const detail = useQuery({
     queryKey: ["node", selected?.runId, selected?.commitId],
@@ -176,6 +178,13 @@ export function NodeDrawer({
                   {sourceFiles.length} source files, +{sourceAdditions} / -{sourceDeletions}
                   {generatedCount > 0 ? `; ignored ${generatedCount} generated file${generatedCount === 1 ? "" : "s"}.` : "."}
                 </p>
+                <button
+                  className="link-button"
+                  type="button"
+                  onClick={() => onOpenSource({ runId: node.run_id, commitId: node.commit_id }, primaryFile?.file ?? null)}
+                >
+                  <FileCode2 size={16} /> Open source
+                </button>
               </div>
               {sourceFiles.length > 0 ? (
                 <div className="source-file-list">

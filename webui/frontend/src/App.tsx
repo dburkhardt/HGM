@@ -143,6 +143,15 @@ function Workbench() {
   const selectedNode =
     route.runId && route.nodeId ? { runId: route.runId, commitId: route.nodeId } : null;
   const openNode = (node: SelectedNode) => navigate({ runId: node.runId, nodeId: node.commitId });
+  const openNodeSource = (node: SelectedNode, path: string | null) =>
+    navigate({
+      page: "run",
+      runId: node.runId,
+      nodeId: null,
+      tab: "files",
+      fileNodeId: node.commitId,
+      filePath: path
+    });
   const changePage = (nextPage: PageKey) => {
     navigate({
       page: nextPage,
@@ -228,6 +237,7 @@ function Workbench() {
         selected={selectedNode}
         onClose={() => navigate({ nodeId: null })}
         onSelectNode={openNode}
+        onOpenSource={openNodeSource}
       />
     </Layout>
   );

@@ -437,6 +437,22 @@ describe("App", () => {
     expect(screen.getAllByText(/def _build_forward_instruction/i).length).toBeGreaterThan(0);
   });
 
+  it("opens reconstructed source from the node detail drawer", async () => {
+    render(<App />);
+
+    await waitFor(() => expect(screen.getByText(/blue-anvil/i)).toBeInTheDocument());
+    fireEvent.click(screen.getByText(/blue-anvil/i));
+    fireEvent.click(screen.getByRole("button", { name: "Open best node" }));
+
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Node Detail" })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: /Open source/i }));
+
+    await waitFor(() => expect(screen.getByText(/Reconstructed Source/i)).toBeInTheDocument());
+    expect(window.location.search).toContain("tab=files");
+    expect(window.location.search).toContain("fileNode=commit_best");
+    expect(window.location.search).toContain("filePath=coding_agent.py");
+  });
+
   it("opens a run file browser for reconstructed node source and deep-links the selected file", async () => {
     render(<App />);
 
