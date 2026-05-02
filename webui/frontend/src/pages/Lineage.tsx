@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Background, Controls, ReactFlow, useReactFlow, type Edge, type Node } from "@xyflow/react";
+import { Background, Controls, MarkerType, Position, ReactFlow, useReactFlow, type Edge, type Node } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
 import type { SelectedNode } from "../App";
@@ -9,6 +9,8 @@ const DEPTH_GAP = 210;
 const ROW_GAP = 96;
 const CANVAS_PADDING = 80;
 const SYNTHETIC_ROOT_ID = "run-root";
+const ROOT_EDGE_COLOR = "#12b76a";
+const CHILD_EDGE_COLOR = "#475467";
 
 function lineageNodeLabel(node: LineageNode): string {
   return `${node.id}: ${node.mean_utility?.toFixed(3) ?? "n/a"} (${node.num_evals})`;
@@ -98,8 +100,19 @@ export function buildLineageLayout(graph?: LineageGraph): Node[] {
     id,
     position: positions.get(id) ?? { x: 0, y: 0 },
     data: { label: item.label },
-    className: item.className
+    className: item.className,
+    sourcePosition: Position.Right,
+    targetPosition: Position.Left
   }));
+}
+
+function lineageEdgeStyle(source: string) {
+  const color = source === SYNTHETIC_ROOT_ID ? ROOT_EDGE_COLOR : CHILD_EDGE_COLOR;
+  return {
+    markerEnd: { color, height: 16, type: MarkerType.ArrowClosed, width: 16 },
+    style: { stroke: color, strokeWidth: 2 },
+    type: "smoothstep" as const
+  };
 }
 
 export function buildLineageEdges(graph?: LineageGraph): Edge[] {
@@ -117,7 +130,7 @@ export function buildLineageEdges(graph?: LineageGraph): Edge[] {
     const id = `${source}-${target}`;
     if (seen.has(id)) continue;
     seen.add(id);
-    edges.push({ id, source, target });
+    edges.push({ id, source, target, ...lineageEdgeStyle(source) });
   }
 
   return edges;
@@ -233,6 +246,8 @@ export function LineageGraphView({
         edges={edges}
         fitView
         fitViewOptions={{ padding: 0.18 }}
+        nodesConnectable={false}
+        nodesDraggable={false}
         onNodeClick={(_, node) => {
           const raw = graph?.nodes.find((candidate) => String(candidate.id) === node.id);
           if (graph && raw) onSelectNode({ runId: graph.run_id, commitId: raw.commit_id });

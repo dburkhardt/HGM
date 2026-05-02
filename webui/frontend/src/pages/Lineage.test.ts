@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MarkerType, Position } from "@xyflow/react";
 
 import { buildLineageEdges, buildLineageLayout } from "./Lineage";
 import type { LineageGraph } from "../types";
@@ -112,9 +113,27 @@ describe("lineage layout", () => {
     expect(layout.get("run-root")?.data.label).toBe("Run root");
     expect(layout.get("1")!.position.x).toBeGreaterThan(layout.get("run-root")!.position.x);
     expect(layout.get("2")!.position.x).toBeGreaterThan(layout.get("1")!.position.x);
+    expect(layout.get("run-root")?.sourcePosition).toBe(Position.Right);
+    expect(layout.get("1")?.targetPosition).toBe(Position.Left);
+    expect(layout.get("1")?.sourcePosition).toBe(Position.Right);
+    expect(layout.get("2")?.targetPosition).toBe(Position.Left);
     expect(buildLineageEdges(graph)).toEqual([
-      { id: "run-root-1", source: "run-root", target: "1" },
-      { id: "1-2", source: "1", target: "2" }
+      {
+        id: "run-root-1",
+        markerEnd: { color: "#12b76a", height: 16, type: MarkerType.ArrowClosed, width: 16 },
+        source: "run-root",
+        style: { stroke: "#12b76a", strokeWidth: 2 },
+        target: "1",
+        type: "smoothstep"
+      },
+      {
+        id: "1-2",
+        markerEnd: { color: "#475467", height: 16, type: MarkerType.ArrowClosed, width: 16 },
+        source: "1",
+        style: { stroke: "#475467", strokeWidth: 2 },
+        target: "2",
+        type: "smoothstep"
+      }
     ]);
   });
 });
