@@ -8,22 +8,28 @@ from fastapi.staticfiles import StaticFiles
 
 from .archive_locator import ArchiveLocator
 from .indexer import ArchiveIndexer
-from .routers import archive, failures, lineage, nodes, performance, stages
+from .registry import RegistryStore
+from .routers import archive, failures, lineage, nodes, performance, runs, stages
 
 
 def create_app(
     archive_dir: str | Path | None = None,
     output_root: str | Path | None = None,
+    registry_path: str | Path | None = None,
 ) -> FastAPI:
     locator = ArchiveLocator(Path.cwd())
     resolved_archive = locator.resolve(archive_dir)
     resolved_output = locator.resolve_output_root(output_root)
     index = ArchiveIndexer(resolved_archive, resolved_output).build()
+    registry_file = Path(registry_path) if registry_path else Path.cwd() / "webui_data" / "runs.json"
+    registry = RegistryStore(registry_file).load_or_seed(resolved_archive, index)
 
     app = FastAPI(title="HGM Rollout Evidence Workbench")
     app.state.archive_dir = resolved_archive
     app.state.output_root = resolved_output
     app.state.index = index
+    app.state.registry = registry
+    app.state.registry_path = registry_file
 
     app.include_router(archive.router)
     app.include_router(stages.router)
@@ -31,6 +37,7 @@ def create_app(
     app.include_router(lineage.router)
     app.include_router(nodes.router)
     app.include_router(failures.router)
+    app.include_router(runs.router)
 
     frontend_dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
     if (frontend_dist / "index.html").exists():

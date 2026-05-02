@@ -10,7 +10,7 @@ from test_indexer import write_minimal_archive
 @pytest.fixture()
 def client(tmp_path):
     archive = write_minimal_archive(tmp_path)
-    app = create_app(archive_dir=archive)
+    app = create_app(archive_dir=archive, registry_path=tmp_path / "webui_data" / "runs.json")
     return TestClient(app)
 
 
@@ -54,3 +54,33 @@ def test_static_fallback_preserves_api_404(client):
     response = client.get("/api/does-not-exist")
 
     assert response.status_code == 404
+
+
+def test_runs_api_returns_independent_registry_runs(client):
+    response = client.get("/api/runs")
+
+    assert response.status_code == 200
+    runs = response.json()
+    assert runs[0]["run"]["group"] == "initial test with nemotron"
+    assert runs[0]["run"]["display_name"] == "Trend Run A"
+    assert runs[0]["metrics"]["actual_evals"] == 2
+
+
+def test_run_groups_api_aggregates_registry_runs(client):
+    response = client.get("/api/run-groups")
+
+    assert response.status_code == 200
+    groups = response.json()
+    assert groups[0]["group"] == "initial test with nemotron"
+    assert groups[0]["run_count"] == 1
+    assert groups[0]["actual_evals"] == 2
+
+
+def test_saved_view_aggregate_returns_points(client):
+    response = client.get("/api/views/view_initial_test_with_nemotron/aggregate")
+
+    assert response.status_code == 200
+    aggregate = response.json()
+    assert aggregate["view_id"] == "view_initial_test_with_nemotron"
+    assert aggregate["group"] == "initial test with nemotron"
+    assert aggregate["points"][0]["samples"] == 1
