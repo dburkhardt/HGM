@@ -1,0 +1,150 @@
+{
+  "schema_version": 1,
+  "runs": [
+    {
+      "id": "run_hgm_nvidia_20260430_smoke",
+      "codename": "quick-spark",
+      "display_name": "Smoke Check",
+      "group": "initial test with nemotron",
+      "job_type": "hgm_rollout",
+      "status": "completed",
+      "tags": ["hgm", "nvidia", "swe-verified-60", "smoke"],
+      "notes": "End-to-end validation before material spend.",
+      "archive_dir": "/home/ubuntu/git-repos/HGM/archives/hgm_nvidia_rollout_20260430T221349Z",
+      "archive_run_id": "hgm_nvidia_rollout_20260430T221349Z_smoke",
+      "output_dir": "/home/ubuntu/git-repos/HGM/output_hgm/hgm_nvidia_rollout_20260430T221349Z_smoke",
+      "created_at": "2026-04-30T22:13:53+00:00",
+      "config": {
+        "self_improve_llm": "gpt-5.5",
+        "diagnose_llm": "gpt-5.5",
+        "downstream_llm": "nemotron-3-super",
+        "task_subset": "swe-verified-60",
+        "alpha": 0.6,
+        "beta": 1.0,
+        "cool_down": false,
+        "seed": 42,
+        "planned_evals": 20,
+        "max_workers": 8
+      }
+    },
+    {
+      "id": "run_hgm_nvidia_20260430_trend_a",
+      "codename": "green-signal",
+      "display_name": "Trend Run A",
+      "group": "initial test with nemotron",
+      "job_type": "hgm_rollout",
+      "status": "completed",
+      "tags": ["hgm", "nvidia", "swe-verified-60", "trend"],
+      "notes": "First independent trend run to look for improvement signal.",
+      "archive_dir": "/home/ubuntu/git-repos/HGM/archives/hgm_nvidia_rollout_20260430T221349Z",
+      "archive_run_id": "hgm_nvidia_rollout_20260430T221349Z_trend_a",
+      "output_dir": "/home/ubuntu/git-repos/HGM/output_hgm/hgm_nvidia_rollout_20260430T221349Z_trend_a",
+      "created_at": "2026-05-01T02:41:07+00:00",
+      "config": {
+        "self_improve_llm": "gpt-5.5",
+        "diagnose_llm": "gpt-5.5",
+        "downstream_llm": "nemotron-3-super",
+        "task_subset": "swe-verified-60",
+        "alpha": 0.6,
+        "beta": 1.0,
+        "cool_down": false,
+        "seed": 42,
+        "planned_evals": 150,
+        "max_workers": 12
+      }
+    },
+    {
+      "id": "run_hgm_nvidia_20260430_trend_b",
+      "codename": "blue-anvil",
+      "display_name": "Trend Run B",
+      "group": "initial test with nemotron",
+      "job_type": "hgm_rollout",
+      "status": "completed",
+      "tags": ["hgm", "nvidia", "swe-verified-60", "trend"],
+      "notes": "Independent 250-eval run and archived selected-node source.",
+      "archive_dir": "/home/ubuntu/git-repos/HGM/archives/hgm_nvidia_rollout_20260430T221349Z",
+      "archive_run_id": "hgm_nvidia_rollout_20260430T221349Z_trend_b",
+      "output_dir": "/home/ubuntu/git-repos/HGM/output_hgm/hgm_nvidia_rollout_20260430T221349Z_trend_b",
+      "created_at": "2026-05-01T08:07:03+00:00",
+      "config": {
+        "self_improve_llm": "gpt-5.5",
+        "diagnose_llm": "gpt-5.5",
+        "downstream_llm": "nemotron-3-super",
+        "task_subset": "swe-verified-60",
+        "alpha": 0.6,
+        "beta": 1.0,
+        "cool_down": false,
+        "seed": 43,
+        "planned_evals": 250,
+        "max_workers": 12
+      }
+    },
+    {
+      "id": "run_hgm_nvidia_20260430_trend_c",
+      "codename": "amber-echo",
+      "display_name": "Trend Run C",
+      "group": "initial test with nemotron",
+      "job_type": "hgm_rollout",
+      "status": "completed",
+      "tags": ["hgm", "nvidia", "swe-verified-60", "trend", "partial"],
+      "notes": "Independent repeat for variance; partial due to JSON metadata issue.",
+      "archive_dir": "/home/ubuntu/git-repos/HGM/archives/hgm_nvidia_rollout_20260430T221349Z",
+      "archive_run_id": "hgm_nvidia_rollout_20260430T221349Z_trend_c",
+      "output_dir": "/home/ubuntu/git-repos/HGM/output_hgm/hgm_nvidia_rollout_20260430T221349Z_trend_c",
+      "created_at": "2026-05-01T15:51:32+00:00",
+      "config": {
+        "self_improve_llm": "gpt-5.5",
+        "diagnose_llm": "gpt-5.5",
+        "downstream_llm": "nemotron-3-super",
+        "task_subset": "swe-verified-60",
+        "alpha": 0.6,
+        "beta": 1.0,
+        "cool_down": false,
+        "seed": 44,
+        "planned_evals": 250,
+        "max_workers": 12
+      }
+    },
+    {
+      "id": "run_hgm_nvidia_20260430_trend_d",
+      "codename": "steady-orbit",
+      "display_name": "Trend Run D",
+      "group": "initial test with nemotron",
+      "job_type": "hgm_rollout",
+      "status": "completed",
+      "tags": ["hgm", "nvidia", "swe-verified-60", "trend"],
+      "notes": "Independent repeat to recover comparison signal after partial trend C.",
+      "archive_dir": "/home/ubuntu/git-repos/HGM/archives/hgm_nvidia_rollout_20260430T221349Z",
+      "archive_run_id": "hgm_nvidia_rollout_20260430T221349Z_trend_d",
+      "output_dir": "/home/ubuntu/git-repos/HGM/output_hgm/hgm_nvidia_rollout_20260430T221349Z_trend_d",
+      "created_at": "2026-05-01T17:23:02+00:00",
+      "config": {
+        "self_improve_llm": "gpt-5.5",
+        "diagnose_llm": "gpt-5.5",
+        "downstream_llm": "nemotron-3-super",
+        "task_subset": "swe-verified-60",
+        "alpha": 0.6,
+        "beta": 1.0,
+        "cool_down": false,
+        "seed": 45,
+        "planned_evals": 250,
+        "max_workers": 12
+      }
+    }
+  ],
+  "views": [
+    {
+      "id": "view_initial_test_with_nemotron",
+      "display_name": "Initial Test With Nemotron",
+      "filter": {
+        "group": "initial test with nemotron"
+      },
+      "aggregate": {
+        "x": "n_task_evals",
+        "y": "best_mean_utility",
+        "function": "mean",
+        "range": "minmax"
+      }
+    }
+  ]
+}

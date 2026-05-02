@@ -121,6 +121,106 @@ class ArchiveFile(WorkbenchModel):
     kind: Literal["text", "binary", "large"] = "text"
 
 
+class RunConfig(WorkbenchModel):
+    self_improve_llm: str
+    diagnose_llm: str
+    downstream_llm: str
+    task_subset: str
+    alpha: float
+    beta: float
+    cool_down: bool
+    seed: int | None = None
+    planned_evals: int | None = None
+    max_workers: int | None = None
+
+
+class RegistryRun(WorkbenchModel):
+    id: str
+    codename: str
+    display_name: str
+    group: str | None = None
+    job_type: str | None = None
+    status: str = "completed"
+    tags: list[str] = []
+    notes: str = ""
+    archive_dir: str
+    archive_run_id: str
+    output_dir: str | None = None
+    created_at: str | None = None
+    config: RunConfig
+
+
+class SavedViewFilter(WorkbenchModel):
+    group: str | None = None
+    job_type: str | None = None
+    tags: list[str] = []
+    run_ids: list[str] = []
+
+
+class SavedViewAggregate(WorkbenchModel):
+    x: str = "n_task_evals"
+    y: str = "best_mean_utility"
+    function: str = "mean"
+    range: str = "minmax"
+
+
+class SavedView(WorkbenchModel):
+    id: str
+    display_name: str
+    filter: SavedViewFilter
+    aggregate: SavedViewAggregate
+
+
+class RegistryDocument(WorkbenchModel):
+    schema_version: int
+    runs: list[RegistryRun]
+    views: list[SavedView] = []
+
+
+class RunMetrics(WorkbenchModel):
+    actual_evals: int = 0
+    planned_evals: int | None = None
+    estimated_billable_usd: float = 0.0
+    best_commit_id: str | None = None
+    best_mean_utility: float | None = None
+    best_num_evals: int | None = None
+    low_confidence: bool = False
+    failure_count: int = 0
+    artifact_count: int = 0
+    partial: bool = False
+    warnings: list[str] = []
+
+
+class RegistryRunSummary(WorkbenchModel):
+    run: RegistryRun
+    metrics: RunMetrics
+
+
+class RunGroupSummary(WorkbenchModel):
+    group: str
+    display_name: str
+    run_count: int
+    actual_evals: int
+    estimated_billable_usd: float
+    best_score_max: float | None = None
+    failure_count: int
+
+
+class AggregatePoint(WorkbenchModel):
+    x: int
+    value: float | None
+    samples: int
+    minimum: float | None = None
+    maximum: float | None = None
+
+
+class AggregateSeries(WorkbenchModel):
+    view_id: str
+    group: str | None = None
+    function: str
+    points: list[AggregatePoint]
+
+
 class ArchiveIndex(WorkbenchModel):
     summary: ArchiveSummary
     stages: list[StageSummary]
@@ -133,4 +233,3 @@ class ArchiveIndex(WorkbenchModel):
 
 def path_to_str(path: Path | None) -> str | None:
     return str(path) if path is not None else None
-
