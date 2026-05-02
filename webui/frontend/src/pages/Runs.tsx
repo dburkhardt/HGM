@@ -40,17 +40,20 @@ function groupDescription(group: string): string {
 export function RunsPage({
   runs,
   groups,
+  selectedArchiveRunId,
   onOpenRun,
+  onSelectRun,
   onSelectNode
 }: {
   runs: RegistryRunSummary[];
   groups: RunGroupSummary[];
+  selectedArchiveRunId: string | null;
   onOpenRun: (archiveRunId: string) => void;
+  onSelectRun: (archiveRunId: string | null) => void;
   onSelectNode: (node: SelectedNode) => void;
 }) {
-  const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set());
-  const selectedRun = runs.find(({ run }) => run.id === selectedRunId) ?? null;
+  const selectedRun = runs.find(({ run }) => run.archive_run_id === selectedArchiveRunId) ?? null;
   const runsByGroup = useMemo(() => {
     const grouped = new Map<string, RegistryRunSummary[]>();
     for (const run of runs) {
@@ -64,7 +67,7 @@ export function RunsPage({
   function handleRowKeyDown(event: KeyboardEvent<HTMLElement>, runId: string) {
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
-    setSelectedRunId(runId);
+    onSelectRun(runId);
   }
 
   function toggleGroup(group: string) {
@@ -122,8 +125,8 @@ export function RunsPage({
                         aria-label={`Open ${run.codename} run details`}
                         className={`run-row clickable ${metrics.partial ? "warning" : ""}`}
                         key={run.id}
-                        onClick={() => setSelectedRunId(run.id)}
-                        onKeyDown={(event) => handleRowKeyDown(event, run.id)}
+                        onClick={() => onSelectRun(run.archive_run_id)}
+                        onKeyDown={(event) => handleRowKeyDown(event, run.archive_run_id)}
                         role="button"
                         tabIndex={0}
                       >
@@ -163,7 +166,7 @@ export function RunsPage({
               <h2>Run Details</h2>
               <p>{selectedRun.run.codename}</p>
             </div>
-            <button type="button" className="icon-button" onClick={() => setSelectedRunId(null)} title="Close">
+            <button type="button" className="icon-button" onClick={() => onSelectRun(null)} title="Close">
               <X size={18} />
             </button>
           </div>

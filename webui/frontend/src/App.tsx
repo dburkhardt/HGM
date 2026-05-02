@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { api } from "./api";
 import { Layout, type PageKey } from "./components/Layout";
@@ -28,10 +28,50 @@ export interface SelectedNode {
   commitId: string;
 }
 
+interface RouteState {
+  page: PageKey;
+  runId: string | null;
+  nodeId: string | null;
+}
+
+const validPages = new Set<PageKey>([
+  "runs",
+  "compare",
+  "overview",
+  "performance",
+  "lineage",
+  "nodes",
+  "failures",
+  "archive"
+]);
+
+function readRoute(): RouteState {
+  const params = new URLSearchParams(window.location.search);
+  const rawPage = params.get("page");
+  const page = rawPage && validPages.has(rawPage as PageKey) ? (rawPage as PageKey) : "runs";
+  return {
+    page,
+    runId: params.get("run"),
+    nodeId: params.get("node")
+  };
+}
+
+function routeSearch(route: RouteState): string {
+  const params = new URLSearchParams();
+  params.set("page", route.page);
+  if (route.runId) params.set("run", route.runId);
+  if (route.nodeId) params.set("node", route.nodeId);
+  return `?${params.toString()}`;
+}
+
+function writeRoute(route: RouteState) {
+  const next = `${window.location.pathname}${routeSearch(route)}${window.location.hash}`;
+  if (next === `${window.location.pathname}${window.location.search}${window.location.hash}`) return;
+  window.history.pushState(route, "", next);
+}
+
 function Workbench() {
-  const [page, setPage] = useState<PageKey>("runs");
-  const [selectedNode, setSelectedNode] = useState<SelectedNode | null>(null);
-  const [selectedLineageRun, setSelectedLineageRun] = useState<string | null>(null);
+  const [route, setRoute] = useState<RouteState>(() => readRoute());
   const summary = useQuery({ queryKey: ["summary"], queryFn: api.summary });
   const stages = useQuery({ queryKey: ["stages"], queryFn: api.stages });
   const performance = useQuery({ queryKey: ["performance"], queryFn: api.performance });
@@ -42,7 +82,21 @@ function Workbench() {
   const runGroups = useQuery({ queryKey: ["runGroups"], queryFn: api.runGroups });
   const views = useQuery({ queryKey: ["views"], queryFn: api.views });
 
-  const defaultRunId = selectedLineageRun ?? lineageRuns.data?.[0] ?? summary.data?.best_run_id ?? "";
+  useEffect(() => {
+    const handlePopState = () => setRoute(readRoute());
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  function navigate(next: Partial<RouteState>) {
+    setRoute((current) => {
+      const merged = { ...current, ...next };
+      writeRoute(merged);
+      return merged;
+    });
+  }
+
+  const defaultRunId = route.runId ?? lineageRuns.data?.[0] ?? summary.data?.best_run_id ?? "";
   const lineage = useQuery({
     queryKey: ["lineage", defaultRunId],
     queryFn: () => api.lineage(defaultRunId),
@@ -56,6 +110,16 @@ function Workbench() {
   });
 
   const graphs = useMemo<LineageGraph[]>(() => (lineage.data ? [lineage.data] : []), [lineage.data]);
+  const selectedNode =
+    route.runId && route.nodeId ? { runId: route.runId, commitId: route.nodeId } : null;
+  const openNode = (node: SelectedNode) => navigate({ runId: node.runId, nodeId: node.commitId });
+  const changePage = (nextPage: PageKey) => {
+    navigate({
+      page: nextPage,
+      runId: nextPage === "lineage" ? defaultRunId || route.runId : null,
+      nodeId: null
+    });
+  };
   const loading = summary.isLoading || stages.isLoading || performance.isLoading || runs.isLoading;
   const error =
     summary.error ||
@@ -70,45 +134,48 @@ function Workbench() {
     aggregate.error;
 
   return (
-    <Layout page={page} onPageChange={setPage} loading={loading} error={error}>
-      {page === "runs" && (
+    <Layout page={route.page} onPageChange={changePage} loading={loading} error={error}>
+      {route.page === "runs" && (
         <RunsPage
           runs={runs.data ?? []}
           groups={runGroups.data ?? []}
+          selectedArchiveRunId={route.nodeId ? null : route.runId}
           onOpenRun={(archiveRunId) => {
-            setSelectedLineageRun(archiveRunId);
-            setPage("lineage");
+            navigate({ page: "lineage", runId: archiveRunId, nodeId: null });
           }}
-          onSelectNode={setSelectedNode}
+          onSelectRun={(archiveRunId) => navigate({ page: "runs", runId: archiveRunId, nodeId: null })}
+          onSelectNode={openNode}
         />
       )}
-      {page === "compare" && <ComparePage views={views.data ?? []} aggregate={aggregate.data} />}
-      {page === "overview" && (
+      {route.page === "compare" && <ComparePage views={views.data ?? []} aggregate={aggregate.data} />}
+      {route.page === "overview" && (
         <OverviewPage
           summary={summary.data}
           stages={stages.data ?? []}
           performance={performance.data ?? []}
           lineage={lineage.data}
           failures={failures.data ?? []}
-          onSelectNode={setSelectedNode}
+          onSelectNode={openNode}
         />
       )}
-      {page === "performance" && (
+      {route.page === "performance" && (
         <PerformancePage performance={performance.data ?? []} stages={stages.data ?? []} />
       )}
-      {page === "lineage" && (
+      {route.page === "lineage" && (
         <LineagePage
           runs={lineageRuns.data ?? []}
           graph={lineage.data}
-          onSelectNode={setSelectedNode}
+          selectedRunId={defaultRunId}
+          onRunChange={(runId) => navigate({ page: "lineage", runId, nodeId: null })}
+          onSelectNode={(node) => navigate({ page: "lineage", runId: node.runId, nodeId: node.commitId })}
         />
       )}
-      {page === "nodes" && (
-        <NodesPage graphs={graphs} onSelectNode={setSelectedNode} selectedBest={summary.data?.best_commit_id} />
+      {route.page === "nodes" && (
+        <NodesPage graphs={graphs} onSelectNode={openNode} selectedBest={summary.data?.best_commit_id} />
       )}
-      {page === "failures" && <FailuresPage failures={failures.data ?? []} />}
-      {page === "archive" && <ArchivePage files={files.data ?? []} summary={summary.data} />}
-      <NodeDrawer selected={selectedNode} onClose={() => setSelectedNode(null)} />
+      {route.page === "failures" && <FailuresPage failures={failures.data ?? []} />}
+      {route.page === "archive" && <ArchivePage files={files.data ?? []} summary={summary.data} />}
+      <NodeDrawer selected={selectedNode} onClose={() => navigate({ nodeId: null })} />
     </Layout>
   );
 }

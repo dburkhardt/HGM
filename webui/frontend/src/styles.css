@@ -198,6 +198,40 @@ button {
   font-size: 16px;
 }
 
+.lineage-heading {
+  align-items: center;
+}
+
+.lineage-run-label {
+  margin: 4px 0 0;
+  max-width: min(620px, 52vw);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.lineage-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lineage-controls label {
+  color: #667085;
+  font-size: 12px;
+  font-weight: 760;
+  text-transform: uppercase;
+}
+
+.run-select {
+  min-width: min(480px, 52vw);
+  max-width: 58vw;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 7px 9px;
+  color: #101828;
+}
+
 .overview-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(340px, 0.95fr);

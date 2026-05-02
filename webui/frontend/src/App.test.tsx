@@ -206,6 +206,7 @@ const aggregate = {
 
 describe("App", () => {
   beforeEach(() => {
+    window.history.replaceState(null, "", "/");
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
@@ -228,6 +229,30 @@ describe("App", () => {
                         ? lineageRuns
                         : path.includes("/api/lineage/")
                           ? lineage
+                          : path.includes("/api/nodes/")
+                            ? {
+                                run_id: "rollout_trend_b",
+                                stage_label: "trend_b",
+                                commit_id: "commit_best",
+                                node_id: 1,
+                                parent_id: null,
+                                children: [],
+                                mean_utility: 1,
+                                num_evals: 5,
+                                low_confidence: true,
+                                selected_best: true,
+                                robust_candidate: false,
+                                artifact_paths: {},
+                                diff: {
+                                  available: false,
+                                  source: "missing",
+                                  path: null,
+                                  files_changed: [],
+                                  additions: 0,
+                                  deletions: 0,
+                                  raw: null
+                                }
+                              }
                           : path.endsWith("/api/failures")
                             ? failures
                             : path.endsWith("/api/archive/files")
@@ -272,6 +297,8 @@ describe("App", () => {
     expect(screen.getByText("Open lineage")).toBeInTheDocument();
     expect(screen.getByText("Open best node")).toBeInTheDocument();
     expect(screen.getByText("SWE-Verified-60")).toBeInTheDocument();
+    expect(window.location.search).toContain("page=runs");
+    expect(window.location.search).toContain("run=rollout_trend_b");
   });
 
   it("groups runs with per-run descriptions and metric definitions", async () => {
@@ -295,5 +322,34 @@ describe("App", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Expand Initial Test With Nemotron/i }));
     expect(screen.getByText(/blue-anvil/i)).toBeInTheDocument();
+  });
+
+  it("restores lineage page and run selection from the URL", async () => {
+    window.history.replaceState(null, "", "/?page=lineage&run=rollout_trend_b");
+    render(<App />);
+
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Lineage" })).toBeInTheDocument());
+    expect(screen.getByRole("combobox", { name: "Run" })).toHaveValue("rollout_trend_b");
+    expect(window.location.search).toContain("page=lineage");
+    expect(window.location.search).toContain("run=rollout_trend_b");
+  });
+
+  it("updates the URL when opening lineage and node details", async () => {
+    render(<App />);
+
+    await waitFor(() => expect(screen.getByText(/blue-anvil/i)).toBeInTheDocument());
+    fireEvent.click(screen.getByText(/blue-anvil/i));
+    fireEvent.click(screen.getByText("Open lineage"));
+
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Lineage" })).toBeInTheDocument());
+    expect(window.location.search).toContain("page=lineage");
+    expect(window.location.search).toContain("run=rollout_trend_b");
+
+    fireEvent.click(screen.getByText("Runs"));
+    fireEvent.click(screen.getByText(/blue-anvil/i));
+    fireEvent.click(screen.getByText("Open best node"));
+
+    await waitFor(() => expect(window.location.search).toContain("node=commit_best"));
+    expect(window.location.search).toContain("run=rollout_trend_b");
   });
 });
