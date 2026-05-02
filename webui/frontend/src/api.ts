@@ -1,11 +1,15 @@
 import type {
   ArchiveFile,
   ArchiveSummary,
+  AggregateSeries,
   FailureEvent,
   LineageGraph,
   NodeDetail,
   PerformancePoint,
   PerformanceSeriesPoint,
+  RegistryRunSummary,
+  RunGroupSummary,
+  SavedView,
   StageSummary
 } from "./types";
 
@@ -26,7 +30,11 @@ export const api = {
   node: (runId: string, commitId: string) =>
     getJson<NodeDetail>(`/api/nodes/${encodeURIComponent(runId)}/${encodeURIComponent(commitId)}`),
   failures: () => getJson<FailureEvent[]>("/api/failures"),
-  files: () => getJson<ArchiveFile[]>("/api/archive/files")
+  files: () => getJson<ArchiveFile[]>("/api/archive/files"),
+  runs: () => getJson<RegistryRunSummary[]>("/api/runs"),
+  runGroups: () => getJson<RunGroupSummary[]>("/api/run-groups"),
+  views: () => getJson<SavedView[]>("/api/views"),
+  aggregateView: (viewId: string) => getJson<AggregateSeries>(`/api/views/${encodeURIComponent(viewId)}/aggregate`)
 };
 
 export function buildPerformanceSeries(
@@ -61,4 +69,13 @@ export function stageCompletionLabel(stage: StageSummary): string {
 export function confidenceLabel(evals: number | null | undefined): string {
   if (!evals) return "No evals";
   return evals < 10 ? "Low confidence" : "Higher confidence";
+}
+
+export function aggregateDisplayName(value: string | null | undefined): string {
+  if (!value) return "Ungrouped";
+  return value
+    .split(/[\s_-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
 }

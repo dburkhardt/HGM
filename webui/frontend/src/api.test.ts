@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildPerformanceSeries, stageCompletionLabel } from "./api";
+import { aggregateDisplayName, buildPerformanceSeries, stageCompletionLabel } from "./api";
 import type { PerformancePoint, StageSummary } from "./types";
 
 describe("API transforms", () => {
@@ -117,5 +117,9 @@ describe("API transforms", () => {
 
     expect(stageCompletionLabel(complete)).toBe("250/250 evals");
     expect(stageCompletionLabel(partial)).toBe("33/250 evals (partial)");
+  });
+
+  it("formats registry group labels", () => {
+    expect(aggregateDisplayName("initial test with nemotron")).toBe("Initial Test With Nemotron");
   });
 });

@@ -5,11 +5,13 @@ import { api } from "./api";
 import { Layout, type PageKey } from "./components/Layout";
 import { NodeDrawer } from "./components/NodeDrawer";
 import { ArchivePage } from "./pages/Archive";
+import { ComparePage } from "./pages/Compare";
 import { FailuresPage } from "./pages/Failures";
 import { LineagePage } from "./pages/Lineage";
 import { NodesPage } from "./pages/Nodes";
 import { OverviewPage } from "./pages/Overview";
 import { PerformancePage } from "./pages/Performance";
+import { RunsPage } from "./pages/Runs";
 import type { LineageGraph } from "./types";
 
 const queryClient = new QueryClient({
@@ -27,29 +29,60 @@ export interface SelectedNode {
 }
 
 function Workbench() {
-  const [page, setPage] = useState<PageKey>("overview");
+  const [page, setPage] = useState<PageKey>("runs");
   const [selectedNode, setSelectedNode] = useState<SelectedNode | null>(null);
+  const [selectedLineageRun, setSelectedLineageRun] = useState<string | null>(null);
   const summary = useQuery({ queryKey: ["summary"], queryFn: api.summary });
   const stages = useQuery({ queryKey: ["stages"], queryFn: api.stages });
   const performance = useQuery({ queryKey: ["performance"], queryFn: api.performance });
   const lineageRuns = useQuery({ queryKey: ["lineageRuns"], queryFn: api.lineageRuns });
   const failures = useQuery({ queryKey: ["failures"], queryFn: api.failures });
   const files = useQuery({ queryKey: ["files"], queryFn: api.files });
+  const runs = useQuery({ queryKey: ["runs"], queryFn: api.runs });
+  const runGroups = useQuery({ queryKey: ["runGroups"], queryFn: api.runGroups });
+  const views = useQuery({ queryKey: ["views"], queryFn: api.views });
 
-  const defaultRunId = lineageRuns.data?.[0] ?? summary.data?.best_run_id ?? "";
+  const defaultRunId = selectedLineageRun ?? lineageRuns.data?.[0] ?? summary.data?.best_run_id ?? "";
   const lineage = useQuery({
     queryKey: ["lineage", defaultRunId],
     queryFn: () => api.lineage(defaultRunId),
     enabled: Boolean(defaultRunId)
   });
+  const defaultViewId = views.data?.[0]?.id ?? "";
+  const aggregate = useQuery({
+    queryKey: ["aggregate", defaultViewId],
+    queryFn: () => api.aggregateView(defaultViewId),
+    enabled: Boolean(defaultViewId)
+  });
 
   const graphs = useMemo<LineageGraph[]>(() => (lineage.data ? [lineage.data] : []), [lineage.data]);
-  const loading = summary.isLoading || stages.isLoading || performance.isLoading;
+  const loading = summary.isLoading || stages.isLoading || performance.isLoading || runs.isLoading;
   const error =
-    summary.error || stages.error || performance.error || lineageRuns.error || failures.error || files.error;
+    summary.error ||
+    stages.error ||
+    performance.error ||
+    lineageRuns.error ||
+    failures.error ||
+    files.error ||
+    runs.error ||
+    runGroups.error ||
+    views.error ||
+    aggregate.error;
 
   return (
     <Layout page={page} onPageChange={setPage} loading={loading} error={error}>
+      {page === "runs" && (
+        <RunsPage
+          runs={runs.data ?? []}
+          groups={runGroups.data ?? []}
+          onOpenRun={(archiveRunId) => {
+            setSelectedLineageRun(archiveRunId);
+            setPage("lineage");
+          }}
+          onSelectNode={setSelectedNode}
+        />
+      )}
+      {page === "compare" && <ComparePage views={views.data ?? []} aggregate={aggregate.data} />}
       {page === "overview" && (
         <OverviewPage
           summary={summary.data}
@@ -89,4 +122,3 @@ export function App() {
 }
 
 export default App;
-

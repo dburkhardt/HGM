@@ -1,9 +1,11 @@
-import { Archive, ChartLine, GitFork, Home, ListTree, TriangleAlert } from "lucide-react";
+import { Archive, ChartLine, GitCompare, GitFork, Home, ListTree, Rows3, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 
-export type PageKey = "overview" | "performance" | "lineage" | "nodes" | "failures" | "archive";
+export type PageKey = "runs" | "compare" | "overview" | "performance" | "lineage" | "nodes" | "failures" | "archive";
 
 const nav = [
+  { key: "runs" as const, label: "Runs", icon: Rows3 },
+  { key: "compare" as const, label: "Compare", icon: GitCompare },
   { key: "overview" as const, label: "Overview", icon: Home },
   { key: "performance" as const, label: "Performance", icon: ChartLine },
   { key: "lineage" as const, label: "Lineage", icon: GitFork },
@@ -67,4 +69,3 @@ export function Layout({
     </div>
   );
 }
-

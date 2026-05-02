@@ -109,6 +109,100 @@ export interface ArchiveFile {
   kind: "text" | "binary" | "large";
 }
 
+export interface RunConfig {
+  self_improve_llm: string;
+  diagnose_llm: string;
+  downstream_llm: string;
+  task_subset: string;
+  alpha: number;
+  beta: number;
+  cool_down: boolean;
+  seed: number | null;
+  planned_evals: number | null;
+  max_workers: number | null;
+}
+
+export interface RegistryRun {
+  id: string;
+  codename: string;
+  display_name: string;
+  group: string | null;
+  job_type: string | null;
+  status: string;
+  tags: string[];
+  notes: string;
+  archive_dir: string;
+  archive_run_id: string;
+  output_dir: string | null;
+  created_at: string | null;
+  config: RunConfig;
+}
+
+export interface RunMetrics {
+  actual_evals: number;
+  planned_evals: number | null;
+  estimated_billable_usd: number;
+  best_commit_id: string | null;
+  best_mean_utility: number | null;
+  best_num_evals: number | null;
+  low_confidence: boolean;
+  failure_count: number;
+  artifact_count: number;
+  partial: boolean;
+  warnings: string[];
+}
+
+export interface RegistryRunSummary {
+  run: RegistryRun;
+  metrics: RunMetrics;
+}
+
+export interface RunGroupSummary {
+  group: string;
+  display_name: string;
+  run_count: number;
+  actual_evals: number;
+  estimated_billable_usd: number;
+  best_score_max: number | null;
+  failure_count: number;
+}
+
+export interface SavedViewFilter {
+  group: string | null;
+  job_type: string | null;
+  tags: string[];
+  run_ids: string[];
+}
+
+export interface SavedViewAggregate {
+  x: string;
+  y: string;
+  function: string;
+  range: string;
+}
+
+export interface SavedView {
+  id: string;
+  display_name: string;
+  filter: SavedViewFilter;
+  aggregate: SavedViewAggregate;
+}
+
+export interface AggregatePoint {
+  x: number;
+  value: number | null;
+  samples: number;
+  minimum: number | null;
+  maximum: number | null;
+}
+
+export interface AggregateSeries {
+  view_id: string;
+  group: string | null;
+  function: string;
+  points: AggregatePoint[];
+}
+
 export interface PerformanceSeriesPoint {
   name: string;
   value: [number, number];
@@ -116,4 +210,3 @@ export interface PerformanceSeriesPoint {
   lowConfidence: boolean;
   partialStage: boolean;
 }
-

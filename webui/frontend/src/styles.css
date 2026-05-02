@@ -312,6 +312,94 @@ button {
   background: #fffaeb;
 }
 
+.run-group-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.runs-table {
+  display: grid;
+  gap: 0;
+  overflow: auto;
+}
+
+.run-row {
+  display: grid;
+  grid-template-columns: minmax(190px, 1fr) minmax(210px, 1.1fr) minmax(240px, 1.3fr) minmax(140px, 0.7fr) minmax(120px, 0.6fr);
+  gap: 14px;
+  border-bottom: 1px solid #eef2f6;
+  padding: 12px 0;
+  min-width: 1040px;
+}
+
+.run-row.header {
+  color: #667085;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 700;
+}
+
+.run-row.warning {
+  background: #fffcf5;
+}
+
+.run-row p {
+  margin: 4px 0 0;
+  color: #475467;
+}
+
+.run-name,
+.tag-row,
+.run-actions,
+.inline-warning {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.tag-row {
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.tag-row span {
+  border: 1px solid #d0d5dd;
+  border-radius: 999px;
+  padding: 4px 8px;
+  color: #344054;
+  font-size: 12px;
+}
+
+.run-actions {
+  align-items: flex-start;
+  flex-direction: column;
+}
+
+.config-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.config-grid span,
+.config-card {
+  border: 1px solid #e4e7ec;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.config-grid span {
+  padding: 6px 8px;
+  color: #475467;
+  font-size: 12px;
+}
+
+.config-card {
+  padding: 14px;
+}
+
 .mini-tree {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -522,7 +610,13 @@ code {
   .status-grid,
   .overview-grid,
   .overview-grid.lower,
-  .stage-grid {
+  .stage-grid,
+  .run-group-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .run-row {
+    min-width: 0;
     grid-template-columns: 1fr;
   }
 }

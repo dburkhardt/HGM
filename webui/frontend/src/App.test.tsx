@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "./App";
@@ -86,6 +86,82 @@ const failures = [
   }
 ];
 const files = [{ path: "reports/best_node.json", size_bytes: 279, sha256: "abc", kind: "text" }];
+const runs = [
+  {
+    run: {
+      id: "run_hgm_nvidia_20260430_trend_b",
+      codename: "blue-anvil",
+      display_name: "Trend Run B",
+      group: "initial test with nemotron",
+      job_type: "budget_ladder_stage",
+      status: "completed",
+      tags: ["trend"],
+      notes: "Independent HGM execution using the same initial rollout config.",
+      archive_dir: "/archive",
+      archive_run_id: "rollout_trend_b",
+      output_dir: "/archive/runs/trend_b",
+      created_at: "2026-04-30T22:13:49Z",
+      config: {
+        self_improve_llm: "gpt-5.5",
+        diagnose_llm: "gpt-5.5",
+        downstream_llm: "nemotron-3-super",
+        task_subset: "SWE-Verified-60",
+        alpha: 0.6,
+        beta: 1.0,
+        cool_down: false,
+        seed: 43,
+        planned_evals: 250,
+        max_workers: 12
+      }
+    },
+    metrics: {
+      actual_evals: 250,
+      planned_evals: 250,
+      estimated_billable_usd: 0,
+      best_mean_utility: 1,
+      best_commit_id: "commit_best",
+      best_num_evals: 5,
+      low_confidence: true,
+      failure_count: 0,
+      artifact_count: 10039,
+      partial: false,
+      warnings: []
+    }
+  }
+];
+const groups = [
+  {
+    group: "initial test with nemotron",
+    display_name: "Initial Test With Nemotron",
+    run_count: 1,
+    actual_evals: 250,
+    estimated_billable_usd: 0,
+    best_score_max: 1,
+    failure_count: 0
+  }
+];
+const views = [
+  {
+    id: "view_initial_test_with_nemotron",
+    display_name: "Initial Test With Nemotron",
+    filter: { group: "initial test with nemotron", job_type: null, tags: [], run_ids: [] },
+    aggregate: { x: "n_task_evals", y: "best_mean_utility", function: "mean", range: "minmax" }
+  }
+];
+const aggregate = {
+  view_id: "view_initial_test_with_nemotron",
+  group: "initial test with nemotron",
+  function: "mean",
+  points: [
+    {
+      x: 250,
+      value: 1,
+      samples: 1,
+      minimum: 1,
+      maximum: 1
+    }
+  ]
+};
 
 describe("App", () => {
   beforeEach(() => {
@@ -95,19 +171,27 @@ describe("App", () => {
         const path = String(url);
         const body = path.includes("/summary")
           ? summary
-          : path.endsWith("/api/stages")
-            ? stages
-            : path.endsWith("/api/performance")
-              ? performance
-              : path.endsWith("/api/lineage")
-                ? lineageRuns
-                : path.includes("/api/lineage/")
-                  ? lineage
-                  : path.endsWith("/api/failures")
-                    ? failures
-                    : path.endsWith("/api/archive/files")
-                      ? files
-                      : {};
+          : path.includes("/api/views/")
+            ? aggregate
+            : path.endsWith("/api/runs")
+              ? runs
+              : path.endsWith("/api/run-groups")
+                ? groups
+                : path.endsWith("/api/views")
+                  ? views
+                  : path.endsWith("/api/stages")
+                    ? stages
+                    : path.endsWith("/api/performance")
+                      ? performance
+                      : path.endsWith("/api/lineage")
+                        ? lineageRuns
+                        : path.includes("/api/lineage/")
+                          ? lineage
+                          : path.endsWith("/api/failures")
+                            ? failures
+                            : path.endsWith("/api/archive/files")
+                              ? files
+                              : {};
         return new Response(JSON.stringify(body), {
           status: 200,
           headers: { "Content-Type": "application/json" }
@@ -123,6 +207,11 @@ describe("App", () => {
   it("renders the operator overview with stage glossary and chart labels", async () => {
     render(<App />);
 
+    await waitFor(() => expect(screen.getByText(/blue-anvil/i)).toBeInTheDocument());
+    expect(screen.getAllByText("Runs").length).toBeGreaterThan(0);
+    expect(screen.getByText("Compare")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("Overview"));
     await waitFor(() => expect(screen.getAllByText(/trend_c/i).length).toBeGreaterThan(0));
     expect(screen.getByText(/Run Ladder/i)).toBeInTheDocument();
     expect(screen.getByText(/Figure 1 Panel 2 Analog/i)).toBeInTheDocument();
