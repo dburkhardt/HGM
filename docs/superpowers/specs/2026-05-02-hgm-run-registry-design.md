@@ -52,8 +52,8 @@ joins, and saved views should use `id`.
 
 Groups can also have human-friendly strings:
 
-- Example group: `nvidia-budget-ladder-20260430`
-- Display label derived in UI: `NVIDIA Budget Ladder`
+- Initial group: `initial test with nemotron`
+- Display label: `Initial Test With Nemotron`
 
 Groups are metadata, not required entities.
 
@@ -75,7 +75,7 @@ Initial schema:
       "id": "run_hgm_nvidia_20260430_trend_b",
       "codename": "blue-anvil",
       "display_name": "Trend Run B",
-      "group": "nvidia-budget-ladder-20260430",
+      "group": "initial test with nemotron",
       "job_type": "hgm_rollout",
       "status": "completed",
       "tags": ["hgm", "nvidia", "swe-verified-60", "trend"],
@@ -100,10 +100,10 @@ Initial schema:
   ],
   "views": [
     {
-      "id": "view_nvidia_budget_ladder",
-      "display_name": "NVIDIA Budget Ladder",
+      "id": "view_initial_test_with_nemotron",
+      "display_name": "Initial Test With Nemotron",
       "filter": {
-        "group": "nvidia-budget-ladder-20260430"
+        "group": "initial test with nemotron"
       },
       "aggregate": {
         "x": "n_task_evals",
@@ -161,7 +161,7 @@ All five should share:
 
 ```json
 {
-  "group": "nvidia-budget-ladder-20260430",
+  "group": "initial test with nemotron",
   "job_type": "hgm_rollout",
   "self_improve_llm": "gpt-5.5",
   "diagnose_llm": "gpt-5.5",
@@ -283,7 +283,7 @@ Backend:
 - Missing registry can be seeded from the current archive.
 - `/api/runs` returns five independent runs for the current archive.
 - `trend_c` is marked partial at run level.
-- Group summary for `nvidia-budget-ladder-20260430` reports five runs and 703
+- Group summary for `initial test with nemotron` reports five runs and 703
   actual evals.
 - Aggregate endpoint returns sample counts and mean/min/max series for selected
   runs.
