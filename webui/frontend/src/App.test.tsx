@@ -1,0 +1,132 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { App } from "./App";
+
+vi.mock("echarts-for-react", () => ({
+  default: () => <div data-testid="echarts">Mock chart</div>
+}));
+
+const summary = {
+  archive_dir: "/archive",
+  tarball_path: "/archive.tar.gz",
+  verified_artifacts: 10039,
+  estimated_billable_usd: 288.67,
+  run_count: 5,
+  best_run_id: "rollout_trend_b",
+  best_commit_id: "commit_best",
+  best_mean_utility: 1,
+  best_num_evals: 5,
+  generated_at: "2026-05-02T17:46:37+00:00",
+  warnings: ["Archived best node is low-confidence because it has fewer than 10 evals."]
+};
+
+const stages = [
+  {
+    label: "trend_c",
+    run_id: "rollout_trend_c",
+    description: "Partial run",
+    seed: 44,
+    planned_evals: 250,
+    actual_evals: 33,
+    max_workers: 12,
+    started_at: null,
+    returncode: 0,
+    command: [],
+    output_dir: null,
+    caveats: ["Partial: completed 33 of 250 planned evals."]
+  }
+];
+
+const performance = [
+  {
+    run_id: "rollout_trend_b",
+    stage_label: "trend_b",
+    checkpoint_index: 106,
+    n_task_evals: 102,
+    node_count: 16,
+    total_node_evals: 277,
+    best_commit_id: "commit_best",
+    best_parent_id: 1,
+    best_mean_utility: 1,
+    best_num_evals: 5,
+    low_confidence: true,
+    partial_stage: false
+  }
+];
+
+const lineageRuns = ["rollout_trend_b"];
+const lineage = {
+  run_id: "rollout_trend_b",
+  stage_label: "trend_b",
+  n_task_evals: 250,
+  nodes: [
+    {
+      id: 1,
+      parent_id: null,
+      commit_id: "commit_best",
+      mean_utility: 1,
+      num_evals: 5,
+      low_confidence: true,
+      selected_best: true,
+      robust_candidate: false,
+      source: "archive"
+    }
+  ],
+  edges: []
+};
+const failures = [
+  {
+    stage_label: "trend_c",
+    category: "json_decode",
+    message: "JSONDecodeError",
+    path: "stage_trend_c.log",
+    line_number: 1,
+    severity: "error"
+  }
+];
+const files = [{ path: "reports/best_node.json", size_bytes: 279, sha256: "abc", kind: "text" }];
+
+describe("App", () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const path = String(url);
+        const body = path.includes("/summary")
+          ? summary
+          : path.endsWith("/api/stages")
+            ? stages
+            : path.endsWith("/api/performance")
+              ? performance
+              : path.endsWith("/api/lineage")
+                ? lineageRuns
+                : path.includes("/api/lineage/")
+                  ? lineage
+                  : path.endsWith("/api/failures")
+                    ? failures
+                    : path.endsWith("/api/archive/files")
+                      ? files
+                      : {};
+        return new Response(JSON.stringify(body), {
+          status: 200,
+          headers: { "Content-Type": "application/json" }
+        });
+      })
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("renders the operator overview with stage glossary and chart labels", async () => {
+    render(<App />);
+
+    await waitFor(() => expect(screen.getAllByText(/trend_c/i).length).toBeGreaterThan(0));
+    expect(screen.getByText(/Run Ladder/i)).toBeInTheDocument();
+    expect(screen.getByText(/Figure 1 Panel 2 Analog/i)).toBeInTheDocument();
+    expect(screen.getByText(/HGM Lineage Preview/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/low-confidence/i).length).toBeGreaterThan(0);
+  });
+});
