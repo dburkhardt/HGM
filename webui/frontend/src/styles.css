@@ -356,14 +356,15 @@ button {
   display: grid;
   gap: 0;
   overflow: auto;
+  padding-left: 8px;
 }
 
 .run-row {
   display: grid;
-  grid-template-columns: 34px minmax(180px, 1fr) minmax(280px, 1.5fr) minmax(92px, 0.45fr) minmax(92px, 0.45fr) minmax(86px, 0.4fr);
+  grid-template-columns: 46px minmax(180px, 1fr) minmax(280px, 1.5fr) minmax(92px, 0.45fr) minmax(92px, 0.45fr) minmax(86px, 0.4fr);
   gap: 14px;
   border-bottom: 1px solid #eef2f6;
-  padding: 12px 0;
+  padding: 12px 12px 12px 4px;
   min-width: 900px;
 }
 
@@ -384,6 +385,10 @@ button {
   background: #f2f4f7;
   border-bottom-color: #d0d5dd;
   font-weight: 650;
+}
+
+.run-row.group-row .icon-button {
+  justify-self: center;
 }
 
 .run-row.clickable {
@@ -825,6 +830,99 @@ button {
   gap: 12px;
 }
 
+.node-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.node-metric-card,
+.patch-summary-card {
+  display: grid;
+  gap: 6px;
+  border: 1px solid #e4e7ec;
+  border-radius: 8px;
+  padding: 12px;
+  background: #ffffff;
+}
+
+.node-metric-card span {
+  color: #667085;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.node-metric-card strong {
+  font-size: 18px;
+}
+
+.node-metric-card p,
+.patch-summary-card p {
+  margin: 0;
+  color: #475467;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.node-relation-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.node-relation-grid h3 {
+  margin: 0 0 8px;
+}
+
+.relation-list {
+  display: grid;
+  gap: 8px;
+}
+
+.relation-button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 8px 10px;
+  color: #155eef;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.empty-state.compact {
+  padding: 10px;
+}
+
+.source-file-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.source-file-list span,
+.code-file-heading {
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  background: #f8fafc;
+  padding: 6px 8px;
+  overflow-wrap: anywhere;
+}
+
+.source-file-list em {
+  color: #667085;
+  font-style: normal;
+  margin-left: 6px;
+}
+
+.code-file-heading {
+  font-weight: 760;
+}
+
 .icon-button {
   width: 36px;
   height: 36px;
@@ -889,6 +987,8 @@ code {
   }
 
   .run-summary-grid,
+  .node-metric-grid,
+  .node-relation-grid,
   .node-list-row,
   .file-row,
   .run-detail-page-header {

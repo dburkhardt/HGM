@@ -64,6 +64,17 @@ const lineage = {
     {
       id: 1,
       parent_id: null,
+      commit_id: "commit_parent",
+      mean_utility: 0.5,
+      num_evals: 12,
+      low_confidence: false,
+      selected_best: false,
+      robust_candidate: false,
+      source: "archive"
+    },
+    {
+      id: 2,
+      parent_id: 1,
       commit_id: "commit_best",
       mean_utility: 1,
       num_evals: 5,
@@ -71,9 +82,23 @@ const lineage = {
       selected_best: true,
       robust_candidate: false,
       source: "archive"
+    },
+    {
+      id: 3,
+      parent_id: 2,
+      commit_id: "commit_child",
+      mean_utility: 0.75,
+      num_evals: 4,
+      low_confidence: true,
+      selected_best: false,
+      robust_candidate: false,
+      source: "archive"
     }
   ],
-  edges: []
+  edges: [
+    { source: 1, target: 2 },
+    { source: 2, target: 3 }
+  ]
 };
 const failures = [
   {
@@ -234,9 +259,9 @@ describe("App", () => {
                                 run_id: "rollout_trend_b",
                                 stage_label: "trend_b",
                                 commit_id: "commit_best",
-                                node_id: 1,
-                                parent_id: null,
-                                children: [],
+                                node_id: 2,
+                                parent_id: 1,
+                                children: [3],
                                 mean_utility: 1,
                                 num_evals: 5,
                                 low_confidence: true,
@@ -244,13 +269,26 @@ describe("App", () => {
                                 robust_candidate: false,
                                 artifact_paths: {},
                                 diff: {
-                                  available: false,
-                                  source: "missing",
-                                  path: null,
-                                  files_changed: [],
-                                  additions: 0,
-                                  deletions: 0,
-                                  raw: null
+                                  available: true,
+                                  source: "local_output",
+                                  path: "/tmp/model_patch.diff",
+                                  files_changed: ["coding_agent.py", "__pycache__/coding_agent.cpython-310.pyc"],
+                                  additions: 4,
+                                  deletions: 1,
+                                  raw:
+                                    "diff --git a/coding_agent.py b/coding_agent.py\n" +
+                                    "index f24fdf7..dfafdfd 100644\n" +
+                                    "--- a/coding_agent.py\n" +
+                                    "+++ b/coding_agent.py\n" +
+                                    "@@ -1,4 +1,7 @@\n" +
+                                    " import argparse\n" +
+                                    "+import json\n" +
+                                    "+import tempfile\n" +
+                                    " import logging\n" +
+                                    "-def forward(self, timeout=3600):\n" +
+                                    "+def _build_forward_instruction(self, repo_dir=None, adaptive_context=None):\n" +
+                                    "diff --git a/__pycache__/coding_agent.cpython-310.pyc b/__pycache__/coding_agent.cpython-310.pyc\n" +
+                                    "Binary files differ\n"
                                 }
                               }
                           : path.endsWith("/api/failures")
@@ -354,5 +392,25 @@ describe("App", () => {
 
     await waitFor(() => expect(window.location.search).toContain("node=commit_best"));
     expect(window.location.search).toContain("run=rollout_trend_b");
+  });
+
+  it("explains node metrics, filters generated diff noise, and links related nodes", async () => {
+    render(<App />);
+
+    await waitFor(() => expect(screen.getByText(/blue-anvil/i)).toBeInTheDocument());
+    fireEvent.click(screen.getByText(/blue-anvil/i));
+    fireEvent.click(screen.getByRole("button", { name: "Open best node" }));
+
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Node Detail" })).toBeInTheDocument());
+    expect(screen.getByText(/Mean utility from archived task evaluations/i)).toBeInTheDocument();
+    expect(screen.getByText(/fewer than 10 task evaluations/i)).toBeInTheDocument();
+    expect(screen.getByText(/Number of task evaluations that contributed/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Parent 1 commit_parent/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Child 3 commit_child/i })).toBeInTheDocument();
+    expect(screen.getByText(/Biggest change/i)).toBeInTheDocument();
+    expect(screen.getAllByText("coding_agent.py").length).toBeGreaterThan(0);
+    expect(screen.getByText(/ignored 1 generated file/i)).toBeInTheDocument();
+    expect(screen.queryByText(/__pycache__/i)).not.toBeInTheDocument();
+    expect(screen.getAllByText(/def _build_forward_instruction/i).length).toBeGreaterThan(0);
   });
 });

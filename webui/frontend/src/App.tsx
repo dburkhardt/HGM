@@ -191,7 +191,12 @@ function Workbench() {
       )}
       {route.page === "failures" && <FailuresPage failures={failures.data ?? []} />}
       {route.page === "archive" && <ArchivePage files={files.data ?? []} summary={summary.data} />}
-      <NodeDrawer selected={selectedNode} onClose={() => navigate({ nodeId: null })} />
+      <NodeDrawer
+        lineage={lineage.data}
+        selected={selectedNode}
+        onClose={() => navigate({ nodeId: null })}
+        onSelectNode={openNode}
+      />
     </Layout>
   );
 }

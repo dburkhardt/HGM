@@ -184,3 +184,16 @@ const { chromium } = require("playwright");
 })();
 JS'
 ```
+
+## 2026-05-02 - Browser Smoke Script Could Not Require Playwright Locally
+
+- Component: browser verification
+- Symptom: a direct `node` smoke script failed with `Error: Cannot find module 'playwright'` from `webui/frontend`.
+- Root cause: Playwright is not a direct frontend dependency. Earlier browser checks used `npx --package=playwright` to provide it for one-off verification.
+- Fix: run browser smoke checks through the existing `npx --yes --package=playwright` pattern instead of requiring a local dependency.
+- Verification:
+
+```bash
+cd webui/frontend
+npx --yes --package=playwright -- sh -lc 'NODE_PATH=$(dirname $(dirname $(command -v playwright))) node smoke.js'
+```
