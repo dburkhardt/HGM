@@ -72,7 +72,7 @@ describe("lineage layout", () => {
     expect(Math.min(...[...layout.values()].map((position) => position.y))).toBeGreaterThanOrEqual(80);
   });
 
-  it("drops edges that point at synthetic or missing nodes", () => {
+  it("renders a synthetic run root for archived parent zero edges", () => {
     const graph: LineageGraph = {
       run_id: "run_a",
       stage_label: "trend_a",
@@ -107,6 +107,14 @@ describe("lineage layout", () => {
       ]
     };
 
-    expect(buildLineageEdges(graph)).toEqual([{ id: "1-2", source: "1", target: "2" }]);
+    const layout = new Map(buildLineageLayout(graph).map((node) => [node.id, node]));
+
+    expect(layout.get("run-root")?.data.label).toBe("Run root");
+    expect(layout.get("1")!.position.x).toBeGreaterThan(layout.get("run-root")!.position.x);
+    expect(layout.get("2")!.position.x).toBeGreaterThan(layout.get("1")!.position.x);
+    expect(buildLineageEdges(graph)).toEqual([
+      { id: "run-root-1", source: "run-root", target: "1" },
+      { id: "1-2", source: "1", target: "2" }
+    ]);
   });
 });

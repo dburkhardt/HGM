@@ -294,10 +294,10 @@ describe("App", () => {
     fireEvent.click(screen.getByText(/blue-anvil/i));
 
     expect(screen.getByText("Run Details")).toBeInTheDocument();
-    expect(screen.getByText("Open lineage")).toBeInTheDocument();
-    expect(screen.getByText("Open best node")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Summary" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Lineage" })).toBeInTheDocument();
     expect(screen.getByText("SWE-Verified-60")).toBeInTheDocument();
-    expect(window.location.search).toContain("page=runs");
+    expect(window.location.search).toContain("page=run");
     expect(window.location.search).toContain("run=rollout_trend_b");
   });
 
@@ -324,30 +324,33 @@ describe("App", () => {
     expect(screen.getByText(/blue-anvil/i)).toBeInTheDocument();
   });
 
-  it("restores lineage page and run selection from the URL", async () => {
+  it("normalizes legacy lineage URLs to the run lineage tab", async () => {
     window.history.replaceState(null, "", "/?page=lineage&run=rollout_trend_b");
     render(<App />);
 
-    await waitFor(() => expect(screen.getByRole("heading", { name: "Lineage" })).toBeInTheDocument());
-    expect(screen.getByRole("combobox", { name: "Run" })).toHaveValue("rollout_trend_b");
-    expect(window.location.search).toContain("page=lineage");
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Run Details" })).toBeInTheDocument());
+    expect(screen.getByRole("tab", { name: "Lineage" })).toHaveClass("active");
+    expect(screen.queryByRole("combobox", { name: "Run" })).not.toBeInTheDocument();
+    expect(window.location.search).toContain("page=run");
     expect(window.location.search).toContain("run=rollout_trend_b");
+    expect(window.location.search).toContain("tab=lineage");
   });
 
-  it("updates the URL when opening lineage and node details", async () => {
+  it("updates the URL when opening run lineage and node details", async () => {
     render(<App />);
 
     await waitFor(() => expect(screen.getByText(/blue-anvil/i)).toBeInTheDocument());
     fireEvent.click(screen.getByText(/blue-anvil/i));
-    fireEvent.click(screen.getByText("Open lineage"));
+    fireEvent.click(screen.getByRole("tab", { name: "Lineage" }));
 
     await waitFor(() => expect(screen.getByRole("heading", { name: "Lineage" })).toBeInTheDocument());
-    expect(window.location.search).toContain("page=lineage");
+    expect(window.location.search).toContain("page=run");
     expect(window.location.search).toContain("run=rollout_trend_b");
+    expect(window.location.search).toContain("tab=lineage");
 
-    fireEvent.click(screen.getByText("Runs"));
+    fireEvent.click(screen.getByRole("button", { name: "Runs" }));
     fireEvent.click(screen.getByText(/blue-anvil/i));
-    fireEvent.click(screen.getByText("Open best node"));
+    fireEvent.click(screen.getByRole("button", { name: "Open best node" }));
 
     await waitFor(() => expect(window.location.search).toContain("node=commit_best"));
     expect(window.location.search).toContain("run=rollout_trend_b");

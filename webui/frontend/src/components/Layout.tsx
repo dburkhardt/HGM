@@ -1,14 +1,13 @@
-import { Archive, ChartLine, GitCompare, GitFork, Home, ListTree, Rows3, TriangleAlert } from "lucide-react";
+import { Archive, ChartLine, GitCompare, Home, ListTree, Rows3, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 
-export type PageKey = "runs" | "compare" | "overview" | "performance" | "lineage" | "nodes" | "failures" | "archive";
+export type PageKey = "runs" | "run" | "compare" | "overview" | "performance" | "nodes" | "failures" | "archive";
 
 const nav = [
   { key: "runs" as const, label: "Runs", icon: Rows3 },
   { key: "compare" as const, label: "Compare", icon: GitCompare },
   { key: "overview" as const, label: "Overview", icon: Home },
   { key: "performance" as const, label: "Performance", icon: ChartLine },
-  { key: "lineage" as const, label: "Lineage", icon: GitFork },
   { key: "nodes" as const, label: "Nodes", icon: ListTree },
   { key: "failures" as const, label: "Failures", icon: TriangleAlert },
   { key: "archive" as const, label: "Archive", icon: Archive }
@@ -42,7 +41,7 @@ export function Layout({
             const Icon = item.icon;
             return (
               <button
-                className={`nav-button ${page === item.key ? "active" : ""}`}
+                className={`nav-button ${page === item.key || (page === "run" && item.key === "runs") ? "active" : ""}`}
                 key={item.key}
                 type="button"
                 onClick={() => onPageChange(item.key)}

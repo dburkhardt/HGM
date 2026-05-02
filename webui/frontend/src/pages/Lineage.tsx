@@ -8,6 +8,7 @@ import type { LineageGraph, LineageNode } from "../types";
 const DEPTH_GAP = 210;
 const ROW_GAP = 96;
 const CANVAS_PADDING = 80;
+const SYNTHETIC_ROOT_ID = "run-root";
 
 function lineageNodeLabel(node: LineageNode): string {
   return `${node.id}: ${node.mean_utility?.toFixed(3) ?? "n/a"} (${node.num_evals})`;
@@ -17,73 +18,109 @@ function lineageNodeClassName(node: LineageNode): string {
   return `flow-node ${node.selected_best ? "selected" : ""} ${node.low_confidence ? "low" : ""}`;
 }
 
+function needsSyntheticRoot(graph: LineageGraph): boolean {
+  const nodeIds = new Set(graph.nodes.map((node) => node.id));
+  return (
+    graph.nodes.some((node) => node.parent_id !== null && !nodeIds.has(node.parent_id)) ||
+    graph.edges.some((edge) => !nodeIds.has(edge.source) && nodeIds.has(edge.target))
+  );
+}
+
 export function buildLineageLayout(graph?: LineageGraph): Node[] {
   if (!graph) return [];
 
   const nodesById = new Map(graph.nodes.map((node) => [node.id, node]));
-  const childrenByParent = new Map<number, LineageNode[]>();
+  const includeSyntheticRoot = needsSyntheticRoot(graph);
+  const items = new Map<string, { className: string; label: string }>();
+  const childrenByParent = new Map<string, string[]>();
+
+  if (includeSyntheticRoot) {
+    items.set(SYNTHETIC_ROOT_ID, { className: "flow-node root", label: "Run root" });
+  }
+
   for (const node of graph.nodes) {
-    if (node.parent_id === null || !nodesById.has(node.parent_id)) continue;
-    childrenByParent.set(node.parent_id, [...(childrenByParent.get(node.parent_id) ?? []), node]);
+    const id = String(node.id);
+    items.set(id, { className: lineageNodeClassName(node), label: lineageNodeLabel(node) });
+    if (node.parent_id === null) continue;
+    const parentId = nodesById.has(node.parent_id) ? String(node.parent_id) : includeSyntheticRoot ? SYNTHETIC_ROOT_ID : null;
+    if (!parentId) continue;
+    childrenByParent.set(parentId, [...(childrenByParent.get(parentId) ?? []), id]);
   }
 
   for (const children of childrenByParent.values()) {
-    children.sort((left, right) => left.id - right.id);
+    children.sort((left, right) => {
+      if (left === SYNTHETIC_ROOT_ID) return -1;
+      if (right === SYNTHETIC_ROOT_ID) return 1;
+      return Number(left) - Number(right);
+    });
   }
 
-  const roots = graph.nodes
-    .filter((node) => node.parent_id === null || !nodesById.has(node.parent_id))
-    .sort((left, right) => left.id - right.id);
-  const positions = new Map<number, { x: number; y: number }>();
-  const visiting = new Set<number>();
+  const roots = [
+    ...(includeSyntheticRoot ? [SYNTHETIC_ROOT_ID] : []),
+    ...graph.nodes
+      .filter((node) => node.parent_id === null || (!includeSyntheticRoot && !nodesById.has(node.parent_id)))
+      .map((node) => String(node.id))
+      .sort((left, right) => Number(left) - Number(right))
+  ];
+  const positions = new Map<string, { x: number; y: number }>();
+  const visiting = new Set<string>();
   let nextLeafRow = 0;
 
-  function place(node: LineageNode, depth: number): number {
-    const existing = positions.get(node.id);
+  function place(id: string, depth: number): number {
+    const existing = positions.get(id);
     if (existing) return (existing.y - CANVAS_PADDING) / ROW_GAP;
 
-    if (visiting.has(node.id)) {
+    if (visiting.has(id)) {
       const cycleRow = nextLeafRow;
       nextLeafRow += 1;
-      positions.set(node.id, { x: depth * DEPTH_GAP + CANVAS_PADDING, y: cycleRow * ROW_GAP + CANVAS_PADDING });
+      positions.set(id, { x: depth * DEPTH_GAP + CANVAS_PADDING, y: cycleRow * ROW_GAP + CANVAS_PADDING });
       return cycleRow;
     }
 
-    visiting.add(node.id);
-    const children = childrenByParent.get(node.id) ?? [];
+    visiting.add(id);
+    const children = childrenByParent.get(id) ?? [];
     const row =
       children.length === 0
         ? nextLeafRow++
         : children.map((child) => place(child, depth + 1)).reduce((sum, item) => sum + item, 0) / children.length;
-    visiting.delete(node.id);
+    visiting.delete(id);
 
-    positions.set(node.id, { x: depth * DEPTH_GAP + CANVAS_PADDING, y: row * ROW_GAP + CANVAS_PADDING });
+    positions.set(id, { x: depth * DEPTH_GAP + CANVAS_PADDING, y: row * ROW_GAP + CANVAS_PADDING });
     return row;
   }
 
   for (const root of roots) place(root, 0);
-  for (const node of graph.nodes) {
-    if (!positions.has(node.id)) place(node, 0);
+  for (const id of items.keys()) {
+    if (!positions.has(id)) place(id, 0);
   }
 
-  return graph.nodes.map((node) => ({
-    id: String(node.id),
-    position: positions.get(node.id) ?? { x: 0, y: 0 },
-    data: { label: lineageNodeLabel(node) },
-    className: lineageNodeClassName(node)
+  return [...items.entries()].map(([id, item]) => ({
+    id,
+    position: positions.get(id) ?? { x: 0, y: 0 },
+    data: { label: item.label },
+    className: item.className
   }));
 }
 
 export function buildLineageEdges(graph?: LineageGraph): Edge[] {
   if (!graph) return [];
   const nodeIds = new Set(graph.nodes.map((node) => node.id));
-  return graph.edges
-    .filter((edge) => nodeIds.has(edge.source) && nodeIds.has(edge.target))
-    .map((edge) => ({
-      id: `${edge.source}-${edge.target}`,
-      source: String(edge.source),
-      target: String(edge.target)
-    }));
+  const includeSyntheticRoot = needsSyntheticRoot(graph);
+  const seen = new Set<string>();
+  const edges: Edge[] = [];
+
+  for (const edge of graph.edges) {
+    if (!nodeIds.has(edge.target)) continue;
+    const source = nodeIds.has(edge.source) ? String(edge.source) : includeSyntheticRoot ? SYNTHETIC_ROOT_ID : null;
+    if (!source) continue;
+    const target = String(edge.target);
+    const id = `${source}-${target}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    edges.push({ id, source, target });
+  }
+
+  return edges;
 }
 
 function LineageAutoFit({ edgeCount, nodeCount }: { edgeCount: number; nodeCount: number }) {
@@ -146,8 +183,6 @@ export function LineagePage({
   onRunChange: (runId: string) => void;
   onSelectNode: (node: SelectedNode) => void;
 }) {
-  const nodes = buildLineageLayout(graph);
-  const edges = buildLineageEdges(graph);
   const visibleRuns = selectedRunId && !runs.includes(selectedRunId) ? [selectedRunId, ...runs] : runs;
 
   return (
@@ -175,23 +210,38 @@ export function LineagePage({
             </select>
           </div>
         </div>
-        <div className="flow-wrap">
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            fitView
-            fitViewOptions={{ padding: 0.18 }}
-            onNodeClick={(_, node) => {
-              const raw = graph?.nodes.find((candidate) => String(candidate.id) === node.id);
-              if (graph && raw) onSelectNode({ runId: graph.run_id, commitId: raw.commit_id });
-            }}
-          >
-            <LineageAutoFit edgeCount={edges.length} nodeCount={nodes.length} />
-            <Background />
-            <Controls />
-          </ReactFlow>
-        </div>
+        <LineageGraphView graph={graph} onSelectNode={onSelectNode} />
       </section>
+    </div>
+  );
+}
+
+export function LineageGraphView({
+  graph,
+  onSelectNode
+}: {
+  graph?: LineageGraph;
+  onSelectNode: (node: SelectedNode) => void;
+}) {
+  const nodes = buildLineageLayout(graph);
+  const edges = buildLineageEdges(graph);
+
+  return (
+    <div className="flow-wrap">
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        fitView
+        fitViewOptions={{ padding: 0.18 }}
+        onNodeClick={(_, node) => {
+          const raw = graph?.nodes.find((candidate) => String(candidate.id) === node.id);
+          if (graph && raw) onSelectNode({ runId: graph.run_id, commitId: raw.commit_id });
+        }}
+      >
+        <LineageAutoFit edgeCount={edges.length} nodeCount={nodes.length} />
+        <Background />
+        <Controls />
+      </ReactFlow>
     </div>
   );
 }

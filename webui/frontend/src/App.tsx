@@ -7,10 +7,10 @@ import { NodeDrawer } from "./components/NodeDrawer";
 import { ArchivePage } from "./pages/Archive";
 import { ComparePage } from "./pages/Compare";
 import { FailuresPage } from "./pages/Failures";
-import { LineagePage } from "./pages/Lineage";
 import { NodesPage } from "./pages/Nodes";
 import { OverviewPage } from "./pages/Overview";
 import { PerformancePage } from "./pages/Performance";
+import { RunDetailPage, type RunTab } from "./pages/RunDetail";
 import { RunsPage } from "./pages/Runs";
 import type { LineageGraph } from "./types";
 
@@ -32,27 +32,40 @@ interface RouteState {
   page: PageKey;
   runId: string | null;
   nodeId: string | null;
+  tab: RunTab | null;
 }
 
 const validPages = new Set<PageKey>([
   "runs",
+  "run",
   "compare",
   "overview",
   "performance",
-  "lineage",
   "nodes",
   "failures",
   "archive"
 ]);
+const validRunTabs = new Set<RunTab>(["summary", "lineage", "nodes", "failures", "artifacts"]);
 
 function readRoute(): RouteState {
   const params = new URLSearchParams(window.location.search);
   const rawPage = params.get("page");
+  if (rawPage === "lineage") {
+    return {
+      page: "run",
+      runId: params.get("run"),
+      nodeId: params.get("node"),
+      tab: "lineage"
+    };
+  }
   const page = rawPage && validPages.has(rawPage as PageKey) ? (rawPage as PageKey) : "runs";
+  const rawTab = params.get("tab");
+  const tab = page === "run" && rawTab && validRunTabs.has(rawTab as RunTab) ? (rawTab as RunTab) : page === "run" ? "summary" : null;
   return {
     page,
     runId: params.get("run"),
-    nodeId: params.get("node")
+    nodeId: params.get("node"),
+    tab
   };
 }
 
@@ -60,14 +73,16 @@ function routeSearch(route: RouteState): string {
   const params = new URLSearchParams();
   params.set("page", route.page);
   if (route.runId) params.set("run", route.runId);
+  if (route.page === "run" && route.tab) params.set("tab", route.tab);
   if (route.nodeId) params.set("node", route.nodeId);
   return `?${params.toString()}`;
 }
 
-function writeRoute(route: RouteState) {
+function writeRoute(route: RouteState, mode: "push" | "replace" = "push") {
   const next = `${window.location.pathname}${routeSearch(route)}${window.location.hash}`;
   if (next === `${window.location.pathname}${window.location.search}${window.location.hash}`) return;
-  window.history.pushState(route, "", next);
+  if (mode === "replace") window.history.replaceState(route, "", next);
+  else window.history.pushState(route, "", next);
 }
 
 function Workbench() {
@@ -83,10 +98,11 @@ function Workbench() {
   const views = useQuery({ queryKey: ["views"], queryFn: api.views });
 
   useEffect(() => {
+    writeRoute(route, "replace");
     const handlePopState = () => setRoute(readRoute());
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
-  }, []);
+  }, [route]);
 
   function navigate(next: Partial<RouteState>) {
     setRoute((current) => {
@@ -116,10 +132,12 @@ function Workbench() {
   const changePage = (nextPage: PageKey) => {
     navigate({
       page: nextPage,
-      runId: nextPage === "lineage" ? defaultRunId || route.runId : null,
-      nodeId: null
+      runId: null,
+      nodeId: null,
+      tab: null
     });
   };
+  const selectedRun = runs.data?.find(({ run }) => run.archive_run_id === defaultRunId || run.id === defaultRunId) ?? null;
   const loading = summary.isLoading || stages.isLoading || performance.isLoading || runs.isLoading;
   const error =
     summary.error ||
@@ -139,12 +157,19 @@ function Workbench() {
         <RunsPage
           runs={runs.data ?? []}
           groups={runGroups.data ?? []}
-          selectedArchiveRunId={route.nodeId ? null : route.runId}
-          onOpenRun={(archiveRunId) => {
-            navigate({ page: "lineage", runId: archiveRunId, nodeId: null });
-          }}
-          onSelectRun={(archiveRunId) => navigate({ page: "runs", runId: archiveRunId, nodeId: null })}
+          onOpenRun={(archiveRunId) => navigate({ page: "run", runId: archiveRunId, nodeId: null, tab: "summary" })}
+        />
+      )}
+      {route.page === "run" && (
+        <RunDetailPage
+          run={selectedRun}
+          graph={lineage.data}
+          failures={failures.data ?? []}
+          files={files.data ?? []}
+          tab={route.tab ?? "summary"}
+          onBack={() => navigate({ page: "runs", runId: null, nodeId: null, tab: null })}
           onSelectNode={openNode}
+          onTabChange={(tab) => navigate({ page: "run", runId: defaultRunId, nodeId: null, tab })}
         />
       )}
       {route.page === "compare" && <ComparePage views={views.data ?? []} aggregate={aggregate.data} />}
@@ -160,15 +185,6 @@ function Workbench() {
       )}
       {route.page === "performance" && (
         <PerformancePage performance={performance.data ?? []} stages={stages.data ?? []} />
-      )}
-      {route.page === "lineage" && (
-        <LineagePage
-          runs={lineageRuns.data ?? []}
-          graph={lineage.data}
-          selectedRunId={defaultRunId}
-          onRunChange={(runId) => navigate({ page: "lineage", runId, nodeId: null })}
-          onSelectNode={(node) => navigate({ page: "lineage", runId: node.runId, nodeId: node.commitId })}
-        />
       )}
       {route.page === "nodes" && (
         <NodesPage graphs={graphs} onSelectNode={openNode} selectedBest={summary.data?.best_commit_id} />

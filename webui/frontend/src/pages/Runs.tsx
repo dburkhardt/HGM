@@ -1,8 +1,7 @@
-import type { KeyboardEvent, MouseEvent } from "react";
+import type { KeyboardEvent } from "react";
 import { useMemo, useState } from "react";
-import { AlertTriangle, ChevronDown, ChevronRight, GitBranch, Rows3, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Rows3 } from "lucide-react";
 
-import type { SelectedNode } from "../App";
 import { aggregateDisplayName, confidenceLabel } from "../api";
 import type { RegistryRunSummary, RunGroupSummary } from "../types";
 
@@ -13,10 +12,6 @@ function scoreLabel(score: number | null): string {
 function runKindLabel(value: string | null): string {
   if (!value) return "Run";
   return aggregateDisplayName(value);
-}
-
-function stopRowClick(event: MouseEvent<HTMLButtonElement>) {
-  event.stopPropagation();
 }
 
 function MetricHeading({ label, description }: { label: string; description: string }) {
@@ -40,20 +35,13 @@ function groupDescription(group: string): string {
 export function RunsPage({
   runs,
   groups,
-  selectedArchiveRunId,
-  onOpenRun,
-  onSelectRun,
-  onSelectNode
+  onOpenRun
 }: {
   runs: RegistryRunSummary[];
   groups: RunGroupSummary[];
-  selectedArchiveRunId: string | null;
   onOpenRun: (archiveRunId: string) => void;
-  onSelectRun: (archiveRunId: string | null) => void;
-  onSelectNode: (node: SelectedNode) => void;
 }) {
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(() => new Set());
-  const selectedRun = runs.find(({ run }) => run.archive_run_id === selectedArchiveRunId) ?? null;
   const runsByGroup = useMemo(() => {
     const grouped = new Map<string, RegistryRunSummary[]>();
     for (const run of runs) {
@@ -67,7 +55,7 @@ export function RunsPage({
   function handleRowKeyDown(event: KeyboardEvent<HTMLElement>, runId: string) {
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
-    onSelectRun(runId);
+    onOpenRun(runId);
   }
 
   function toggleGroup(group: string) {
@@ -125,7 +113,7 @@ export function RunsPage({
                         aria-label={`Open ${run.codename} run details`}
                         className={`run-row clickable ${metrics.partial ? "warning" : ""}`}
                         key={run.id}
-                        onClick={() => onSelectRun(run.archive_run_id)}
+                        onClick={() => onOpenRun(run.archive_run_id)}
                         onKeyDown={(event) => handleRowKeyDown(event, run.archive_run_id)}
                         role="button"
                         tabIndex={0}
@@ -159,86 +147,6 @@ export function RunsPage({
           })}
         </div>
       </section>
-      {selectedRun ? (
-        <aside className="drawer">
-          <div className="drawer-header">
-            <div>
-              <h2>Run Details</h2>
-              <p>{selectedRun.run.codename}</p>
-            </div>
-            <button type="button" className="icon-button" onClick={() => onSelectRun(null)} title="Close">
-              <X size={18} />
-            </button>
-          </div>
-          <div className="drawer-body">
-            <div className="run-detail-actions">
-              <button
-                className="link-button"
-                type="button"
-                onClick={(event) => {
-                  stopRowClick(event);
-                  onOpenRun(selectedRun.run.archive_run_id);
-                }}
-              >
-                Open lineage
-              </button>
-              {selectedRun.metrics.best_commit_id ? (
-                <button
-                  className="link-button"
-                  type="button"
-                  onClick={(event) => {
-                    stopRowClick(event);
-                    onSelectNode({
-                      runId: selectedRun.run.archive_run_id,
-                      commitId: selectedRun.metrics.best_commit_id!
-                    });
-                  }}
-                >
-                  <GitBranch size={16} /> Open best node
-                </button>
-              ) : null}
-            </div>
-            <div className="metric-row">
-              <span>Score</span>
-              <strong>{scoreLabel(selectedRun.metrics.best_mean_utility)}</strong>
-            </div>
-            <div className="metric-row">
-              <span>Evals</span>
-              <strong>
-                {selectedRun.metrics.actual_evals}/
-                {selectedRun.metrics.planned_evals ?? selectedRun.run.config.planned_evals ?? "n/a"}
-              </strong>
-            </div>
-            <div className="metric-row">
-              <span>Failures</span>
-              <strong>{selectedRun.metrics.failure_count}</strong>
-            </div>
-            <h3>Config</h3>
-            <div className="run-detail-list">
-              <span>Task subset</span>
-              <strong>{selectedRun.run.config.task_subset}</strong>
-              <span>Seed</span>
-              <strong>{selectedRun.run.config.seed ?? "n/a"}</strong>
-              <span>Workers</span>
-              <strong>{selectedRun.run.config.max_workers ?? "n/a"}</strong>
-              <span>Meta model</span>
-              <strong>{selectedRun.run.config.self_improve_llm}</strong>
-              <span>Worker model</span>
-              <strong>{selectedRun.run.config.downstream_llm}</strong>
-            </div>
-            <h3>Notes</h3>
-            <p>{selectedRun.run.notes || "No notes recorded."}</p>
-            <h3>Paths</h3>
-            <code className="run-detail-path">{selectedRun.run.archive_dir}</code>
-            {selectedRun.run.output_dir ? <code className="run-detail-path">{selectedRun.run.output_dir}</code> : null}
-            {selectedRun.metrics.failure_count > 0 || selectedRun.metrics.partial ? (
-              <div className="inline-warning">
-                <AlertTriangle size={14} /> {selectedRun.metrics.failure_count} failures
-              </div>
-            ) : null}
-          </div>
-        </aside>
-      ) : null}
     </div>
   );
 }
