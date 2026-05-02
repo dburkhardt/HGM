@@ -220,4 +220,16 @@ describe("App", () => {
     expect(screen.getByText(/HGM Lineage Preview/i)).toBeInTheDocument();
     expect(screen.getAllByText(/low-confidence/i).length).toBeGreaterThan(0);
   });
+
+  it("opens run details when a run row is clicked", async () => {
+    render(<App />);
+
+    await waitFor(() => expect(screen.getByText(/blue-anvil/i)).toBeInTheDocument());
+    fireEvent.click(screen.getByText(/blue-anvil/i));
+
+    expect(screen.getByText("Run Details")).toBeInTheDocument();
+    expect(screen.getByText("Open lineage")).toBeInTheDocument();
+    expect(screen.getByText("Open best node")).toBeInTheDocument();
+    expect(screen.getByText("SWE-Verified-60")).toBeInTheDocument();
+  });
 });

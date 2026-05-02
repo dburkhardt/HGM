@@ -326,11 +326,11 @@ button {
 
 .run-row {
   display: grid;
-  grid-template-columns: minmax(190px, 1fr) minmax(210px, 1.1fr) minmax(240px, 1.3fr) minmax(140px, 0.7fr) minmax(120px, 0.6fr);
+  grid-template-columns: minmax(190px, 1.4fr) minmax(210px, 1.2fr) minmax(92px, 0.55fr) minmax(92px, 0.55fr) minmax(86px, 0.5fr) minmax(110px, 0.55fr);
   gap: 14px;
   border-bottom: 1px solid #eef2f6;
   padding: 12px 0;
-  min-width: 1040px;
+  min-width: 900px;
 }
 
 .run-row.header {
@@ -343,6 +343,20 @@ button {
 
 .run-row.warning {
   background: #fffcf5;
+}
+
+.run-row.clickable {
+  cursor: pointer;
+}
+
+.run-row.clickable:hover,
+.run-row.clickable:focus {
+  background: #f8fafc;
+  outline: none;
+}
+
+.run-row.clickable:focus {
+  box-shadow: inset 3px 0 0 #155eef;
 }
 
 .run-row p {
@@ -398,6 +412,27 @@ button {
 
 .config-card {
   padding: 14px;
+}
+
+.run-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.run-detail-list {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.75fr) minmax(0, 1.25fr);
+  gap: 8px 12px;
+}
+
+.run-detail-list span {
+  color: #667085;
+}
+
+.run-detail-path {
+  display: block;
+  overflow-wrap: anywhere;
 }
 
 .mini-tree {

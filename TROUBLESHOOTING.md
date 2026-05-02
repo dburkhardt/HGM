@@ -160,3 +160,27 @@ cd webui/frontend && npm test -- --run src/App.test.tsx src/api.test.ts
 journalctl --user -u hgm-workbench-49825.service --since '5 minutes ago' --no-pager
 curl -sSf http://127.0.0.1:49825/api/runs | python3 -m json.tool
 ```
+
+## 2026-05-02 - Runs Page Rendered But Rows Were Not Clickable
+
+- Component: frontend run registry UI
+- Symptom: the Runs page displayed run rows, but clicking a row did not open any run-level detail.
+- Root cause: test coverage only asserted that registry text rendered. `RunsPage` used static `<article>` rows and only the small nested `best node` / `lineage` controls had click handlers.
+- Fix: add an interaction test, make each run row selectable by mouse or keyboard, simplify the table columns, and move config/evidence details into a `Run Details` drawer.
+- Verification:
+
+```bash
+cd webui/frontend && npm test -- --run src/App.test.tsx
+npx --yes --package=playwright -- sh -lc 'NODE_PATH=$(dirname $(dirname $(command -v playwright))) node <<'"'"'JS'"'"'
+const { chromium } = require("playwright");
+(async () => {
+  const browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  await page.goto("http://127.0.0.1:49825", { waitUntil: "networkidle" });
+  await page.getByText("blue-anvil").click();
+  await page.getByText("Run Details").waitFor({ timeout: 10000 });
+  await page.screenshot({ path: "/tmp/hgm-workbench-run-click.png", fullPage: true });
+  await browser.close();
+})();
+JS'
+```
