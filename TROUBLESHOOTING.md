@@ -147,3 +147,16 @@ cd webui/frontend && npm test -- --run src/api.test.ts
 PYTHONPATH=webui/backend python3 -m pytest webui/backend/tests/test_registry.py webui/backend/tests/test_api.py -q
 cd webui/frontend && npm test -- --run src/App.test.tsx src/api.test.ts
 ```
+
+## 2026-05-02 - Live Curl Ran Before Restarted Workbench Accepted Connections
+
+- Component: local hosting
+- Symptom: immediate `curl` checks against `http://127.0.0.1:49825` returned `Connection refused` after restarting `hgm-workbench-49825.service`.
+- Root cause: the transient service was active in systemd, but Uvicorn had not completed archive indexing and startup yet. Logs showed about six seconds between systemd start and `Application startup complete`.
+- Fix: check `systemctl --user status hgm-workbench-49825.service --no-pager` or wait for `Application startup complete` in `journalctl --user -u hgm-workbench-49825.service` before running live curl checks.
+- Verification:
+
+```bash
+journalctl --user -u hgm-workbench-49825.service --since '5 minutes ago' --no-pager
+curl -sSf http://127.0.0.1:49825/api/runs | python3 -m json.tool
+```
