@@ -134,3 +134,16 @@ npx --yes playwright screenshot \
 ```bash
 cd webui/frontend && npm test -- --run src/api.test.ts
 ```
+
+## 2026-05-02 - Run Ladder Labels Were Confused With A Single Run
+
+- Component: workbench run logging
+- Symptom: smoke, Trend A, Trend B, Trend C, and Trend D were easy to read as one long rollout stage sequence instead of separate HGM executions.
+- Root cause: the archive UI exposed stage labels from the original budget ladder, but did not have a registry-level ontology for named runs, experiment groups, configs, and saved aggregate views.
+- Fix: add `webui_data/runs.json` as the local run registry, seed the group `initial test with nemotron`, add Runs and Compare pages, and document the workflow in `webui/RUN_LOGGING.md`.
+- Verification:
+
+```bash
+PYTHONPATH=webui/backend python3 -m pytest webui/backend/tests/test_registry.py webui/backend/tests/test_api.py -q
+cd webui/frontend && npm test -- --run src/App.test.tsx src/api.test.ts
+```
